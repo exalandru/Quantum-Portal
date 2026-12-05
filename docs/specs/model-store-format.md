@@ -240,7 +240,8 @@ metadata always stays in the container. `tmp/` MUST be on the same volume as `bl
     { "app": "com.exalandru.qfm", "modelId": "ltx-2.5", "variant": "q6", "minRelease": 3 } ],
   "installed": [
     { "modelId": "ltx-2.5", "variant": "q6", "release": 3, "manifestSha256": "…",
-      "origin": "published", "licenseAcceptedAt": "…", "installedAt": "…" } ] }
+      "origin": "published", "licenseId": "ltx-2-community", "licenseAcceptedAt": "…",
+      "installedAt": "…" } ] }
 ```
 
 ---
@@ -253,8 +254,9 @@ new version to `installs.json.tmp`, `fsync`, then `rename`. Reads take no lock.
 ### 5.1 Install (model, variant)
 
 1. Resolve the manifest from the catalogue; download it; check `sha256` against the catalogue.
-2. If `license.acceptance == click-through` and not yet accepted for this model+license id,
-   stop and ask (UI). Record `licenseAcceptedAt`.
+2. If `license.acceptance == click-through` and no `installed` entry of the same `modelId` has the
+   same `licenseId` with a `licenseAcceptedAt`, stop and ask (UI). Record `licenseId` and
+   `licenseAcceptedAt` on the new entry (a new license id — e.g. a changed upstream license — asks again).
 3. For each file whose blob is missing: download to `tmp/<uuid>.part` (resumable with HTTP
    Range), hash while writing, check `bytes` + `sha256`, `chmod 0444`, `rename` to its blob path.
    A mismatch deletes the part and fails the install; no partial state is published.
