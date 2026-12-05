@@ -1,0 +1,332 @@
+# Model store format — specification v1
+
+Status: Draft for review · Implements ADR 0001, 0002, 0003, 0006 · Owner: QuantumKit `QuantumStore`
+
+This document is normative: the store client, the publish pipeline and the Portal follow it.
+Keywords MUST / MUST NOT / SHOULD are used in their RFC 2119 sense.
+
+---
+
+## 1. Terms
+
+| Term | Meaning |
+|---|---|
+| **Model** | A suite-level model identity, e.g. `ltx-2.5`, independent of precision. |
+| **Variant** | A precision of a model: `q8`, `q6`, `q4`, or `native` for models never quantized (DRCT-L, Hone). |
+| **Release** | Integer ≥ 1, per model, incremented whenever any byte, recipe or engine format of any variant changes. All variants of a release are published together. |
+| **Component** | A named group of files the engine loads together (`transformer`, `text_encoder`, `vae`, `tokenizer`, …). |
+| **Logical path** | The path the engine asks for, e.g. `vae/diffusion_pytorch_model.safetensors`. |
+| **Blob** | An immutable file in the store, named by its sha256. |
+| **Origin** | `published` (we host it, ADR 0003), `local-conversion` (converted on the user's Mac, ADR 0006), `upstream` (downloaded as is from its publisher, e.g. MiniMax Music 3 GGUF). |
+| **Manifest** | `quantum-model.json`: the complete description of one model + variant + release. |
+| **Catalogue** | `catalog.json`: the list of every model, variant and current release the suite knows. |
+
+Identifiers:
+- `modelId`: `^[a-z0-9][a-z0-9.-]{1,63}$` (e.g. `qwen-image-2.1`, `seedvr2-7b`).
+- Logical paths: relative, `/`-separated, no `.` or `..` segments, no leading `/`, case-sensitive,
+  unique within a manifest, UTF-8 NFC.
+- Hashes: lowercase hex sha256 of the file bytes.
+
+---
+
+## 2. Manifest — `quantum-model.json`
+
+### 2.1 Schema
+
+```json
+{
+  "schema": "quantum-model/1",
+  "modelId": "ltx-2.5",
+  "displayName": "LTX-2.5",
+  "variant": "q6",
+  "release": 3,
+  "origin": "published",
+
+  "engine": { "family": "ltx25", "formatVersion": 1, "predicateVersion": 1 },
+
+  "quantization": {
+    "recipe": "ltx25-r2",
+    "bits": 6,
+    "groupSize": 64,
+    "componentPrecision": { "transformer": "q6", "text_encoder": "q8", "video_vae": "bf16",
+                            "audio_vae": "bf16", "upscaler": "bf16", "tokenizer": "none" },
+    "keepBF16": ["connectors", "text_encoder:self_attn.o_proj"]
+  },
+
+  "provenance": {
+    "sourceRepo": "Lightricks/LTX-2.5",
+    "sourceRevision": "69ecadd4932572caf956135d41cbcdbd697aa442",
+    "converter": { "repo": "exalandru/Quantum-Film-Maker", "commit": "<sha>" },
+    "createdAt": "2026-12-20T10:00:00Z"
+  },
+
+  "license": {
+    "id": "ltx-2-community",
+    "name": "LTX-2 Community License",
+    "file": "LICENSE",
+    "notice": "NOTICE",
+    "acceptance": "click-through",
+    "restrictions": ["revenue-threshold"],
+    "label": null
+  },
+
+  "source": { "repo": "exalandru/LTX-2.5-Quantum-MLX", "revision": "<commit sha>" },
+
+  "requires": { "storeClient": 1, "recommendedMemoryGB": 64 },
+
+  "components": {
+    "transformer": {
+      "precision": "q6",
+      "files": [
+        { "path": "transformer/model-00001.safetensors", "remote": "q6/transformer/model-00001.safetensors",
+          "bytes": 4294967296, "sha256": "…" }
+      ]
+    },
+    "video_vae": {
+      "precision": "bf16",
+      "files": [
+        { "path": "video_vae/ltx-2.5-video-vae-conv-bf16.safetensors",
+          "remote": "common/video_vae/ltx-2.5-video-vae-conv-bf16.safetensors",
+          "bytes": 1476395008, "sha256": "685b06ee3d9b…" }
+      ]
+    }
+  },
+
+  "files": {
+    "LICENSE": { "remote": "LICENSE", "bytes": 21000, "sha256": "…" },
+    "NOTICE":  { "remote": "NOTICE",  "bytes": 900,   "sha256": "…" }
+  },
+
+  "totalBytes": 37400000000
+}
+```
+
+### 2.2 Field rules
+
+- `schema` MUST be `quantum-model/1`. A client MUST refuse an unknown **major** (`quantum-model/2`)
+  and MUST ignore unknown fields (additive evolution within `/1`).
+- `engine.family` / `formatVersion` / `predicateVersion` are the engine's contract (today's
+  QIS/QFM fields, unchanged meaning). An app MUST refuse a manifest whose `formatVersion` its
+  engine does not support and report "app update required".
+- `quantization` is absent for `variant: "native"`. `componentPrecision` values:
+  `q8|q6|q4|bf16|fp16|fp32|none`. `keepBF16` carries today's QFM `keepBF16Kinds` verbatim;
+  QFM `storedAt8Kinds` becomes `componentPrecision` entries.
+- `license.acceptance`: `none` | `click-through`. `restrictions` (free list, rendered by the UI):
+  `research-only`, `non-commercial`, `revenue-threshold`, `territory`, `attribution`.
+  `label` is the short text shown on the model (e.g. `"Research / evaluation only"`).
+- `source` is present for `published` and `upstream` origins and MUST pin a **commit sha**,
+  never a branch. Download URL of a file:
+  `https://huggingface.co/{source.repo}/resolve/{source.revision}/{remote}`.
+- For `local-conversion`, `source` is absent, `provenance` names the upstream repo/revision and
+  the local converter version, and every file has no `remote`.
+- `files` holds non-component files (license texts). Every logical path, component or not,
+  appears exactly once across `components.*.files[].path` and `files` keys.
+- `totalBytes` = sum of all `bytes`. It is the **download** size before dedup.
+
+### 2.3 Canonical form and identity
+
+The manifest is serialized as canonical JSON: UTF-8, keys sorted, no insignificant whitespace,
+integers without exponent, no trailing newline. Its identity is `manifestSha256 = sha256(canonical bytes)`.
+The catalogue references manifests by this hash; the store keeps the canonical bytes.
+
+---
+
+## 3. Catalogue — `catalog.json`
+
+Hosted in the HF dataset repo `exalandru/quantum-catalog`, file `catalog.json`, fetched at a
+pinned branch head (`main`) and **verified by sequence** (see 3.2).
+
+### 3.1 Schema
+
+```json
+{
+  "schema": "quantum-catalog/1",
+  "sequence": 42,
+  "generatedAt": "2026-12-20T10:05:00Z",
+  "models": [
+    {
+      "modelId": "ltx-2.5",
+      "displayName": "LTX-2.5",
+      "origin": "published",
+      "license": { "id": "ltx-2-community", "name": "LTX-2 Community License",
+                   "acceptance": "click-through", "label": null },
+      "release": 3,
+      "variants": {
+        "q8": { "manifest": { "repo": "exalandru/LTX-2.5-Quantum-MLX", "revision": "<sha>",
+                              "path": "q8/quantum-model.json", "sha256": "…", "bytes": 9000 },
+                "totalBytes": 41000000000 },
+        "q6": { "…": "…" },
+        "q4": { "…": "…" }
+      }
+    },
+    {
+      "modelId": "minimax-h3-image",
+      "displayName": "MiniMax H3-Image",
+      "origin": "local-conversion",
+      "license": { "id": "minimax-community", "acceptance": "click-through",
+                   "restrictions": ["territory"], "label": "Not licensed in the EU, UK, KR, US" },
+      "upstream": { "repo": "MiniMaxAI/MiniMax-H3-Image", "revision": "8ced6006…" },
+      "variants": { "q8": { "estimatedBytes": 61000000000 }, "q6": {}, "q4": {} }
+    }
+  ]
+}
+```
+
+### 3.2 Rules
+
+- `sequence` is strictly increasing. The client stores the highest sequence seen in `store.json`
+  and MUST refuse a catalogue with a lower sequence (rollback protection).
+- The catalogue contains **distribution facts only**. Engine capabilities (samplers, sizes,
+  steps…) stay in each app, versioned with its engine.
+- A model listed with `origin: local-conversion` carries no manifest; the owning app's
+  converter produces a manifest locally (ADR 0006).
+- The publish script is the only writer. It refuses a model whose license audit row is not
+  "publish allowed" (ADR 0003 invariant).
+
+### 3.3 App requirements
+
+Each app embeds its requirements (bundle resource `quantum-requirements.json`):
+
+```json
+{ "schema": "quantum-requirements/1",
+  "models": [ { "modelId": "ltx-2.5", "minRelease": 3, "defaultVariant": "q6", "optional": false } ] }
+```
+
+`apps.json` (ADR 0005) copies these requirements for apps that are not installed yet.
+
+---
+
+## 4. Store layout
+
+Root = App Group container `<TEAMID>.com.exalandru.common` (ADR 0001).
+
+```
+store.json
+store.lock
+installs.json
+manifests/<modelId>/<variant>/<release>.json      canonical manifest bytes
+blobs/sha256/<hh>/<64 hex>                         mode 0444, immutable
+leases/<pid>-<bundleId>.json                       models in use by a running process
+tmp/<uuid>.part                                    in-flight downloads
+```
+
+If the user relocated the blobs (ADR 0001), `blobs/` and `tmp/` live under the relocated root;
+metadata always stays in the container. `tmp/` MUST be on the same volume as `blobs/`
+(atomic `rename`).
+
+### 4.1 `store.json`
+
+```json
+{ "schema": "quantum-store/1", "blobRootBookmark": null, "lastCatalogSequence": 42,
+  "createdAt": "…" }
+```
+
+### 4.2 `installs.json`
+
+```json
+{ "schema": "quantum-installs/1",
+  "requirements": [
+    { "app": "com.exalandru.qfm", "modelId": "ltx-2.5", "variant": "q6", "minRelease": 3 } ],
+  "installed": [
+    { "modelId": "ltx-2.5", "variant": "q6", "release": 3, "manifestSha256": "…",
+      "origin": "published", "licenseAcceptedAt": "…", "installedAt": "…" } ] }
+```
+
+---
+
+## 5. Operations
+
+All mutations take an **exclusive `flock` on `store.lock`**, re-read `installs.json`, write the
+new version to `installs.json.tmp`, `fsync`, then `rename`. Reads take no lock.
+
+### 5.1 Install (model, variant)
+
+1. Resolve the manifest from the catalogue; download it; check `sha256` against the catalogue.
+2. If `license.acceptance == click-through` and not yet accepted for this model+license id,
+   stop and ask (UI). Record `licenseAcceptedAt`.
+3. For each file whose blob is missing: download to `tmp/<uuid>.part` (resumable with HTTP
+   Range), hash while writing, check `bytes` + `sha256`, `chmod 0444`, `rename` to its blob path.
+   A mismatch deletes the part and fails the install; no partial state is published.
+4. Under lock: write the canonical manifest to `manifests/…`, add to `installed`, add the
+   caller's requirement.
+
+Invariant: a manifest exists in `manifests/` ⇒ all its blobs exist and were verified.
+
+### 5.2 Resolve (app load path)
+
+`resolve(modelId, variant) → ResolvedModel`: pick the highest installed release ≥ the app's
+`minRelease`, write a lease `leases/<pid>-<bundleId>.json` listing its `manifestSha256`, and
+return a map *logical path → blob URL*. Loaders open blob URLs; they never receive a directory
+(ADR 0002). The lease is removed on unload or process exit (stale leases = dead pid, ignored).
+
+### 5.3 Remove requirement / GC
+
+- An app uninstall, a variant switch or an update removes or replaces the app's requirement.
+- **GC** (under lock): a manifest is *live* if a requirement matches it (same model + variant,
+  release ≥ minRelease, and it is the highest such installed release) or a live lease names it.
+  Delete non-live manifests, then every blob referenced by no remaining manifest. Then delete
+  `tmp/` parts older than 24 h.
+
+### 5.4 Update
+
+Installing release N+1 reuses unchanged blobs. Release N stays until GC finds it non-live
+(no requirement resolves to it and no lease holds it), so a running app is never pulled from
+under its feet.
+
+### 5.5 Verify
+
+On demand (Portal "Verify models"): re-hash every blob; a mismatch removes the blob and marks
+dependent manifests broken (shown with a Repair action = reinstall). The load path does not
+re-hash.
+
+---
+
+## 6. Hugging Face repository layout (published models)
+
+```
+exalandru/<Name>-Quantum-MLX          (name constrained by the license, e.g. "Krea…" prefix)
+├── README.md                          model card: upstream, changes made, license summary
+├── LICENSE                            upstream license text, verbatim
+├── NOTICE                             required attributions + "modified by" statement
+├── common/<component>/…               files identical across variants
+├── q8/quantum-model.json  q8/<component>/…
+├── q6/quantum-model.json  q6/<component>/…
+└── q4/quantum-model.json  q4/<component>/…
+```
+
+Files under `common/` are uploaded once; each variant's manifest references them through
+`remote`. Gated repos only where the license requires it (ADR 0003).
+
+---
+
+## 7. Mapping from current per-app formats
+
+| Today | Becomes |
+|---|---|
+| QIS/QFM `formatVersion`, `predicateVersion`, `family` | `engine.*` |
+| QIS/QFM `bits`, `groupSize` | `quantization.bits`, `quantization.groupSize` |
+| QIS component `quantized`, `bits` | `components.<c>.precision` |
+| QFM `keepBF16Kinds` / `storedAt8Kinds` | `quantization.keepBF16` / `componentPrecision` |
+| QFM `tokenizerSource` (local path) | removed (tokenizer is a normal component) |
+| QIS/QFM `sourceRepo`, `sourceRevision` | `provenance.*` |
+| QIU `source{repo,revision,files}` | `provenance.*` (+ upstream hashes kept in the publish log, not the manifest) |
+| QVU `manifest.json` (`converter`, `mlx_swift`, `numz_commit`, source hashes) | `provenance.converter`; mlx version in the converter commit |
+| QIS `Catalogue.swift` distribution fields (`hfRepoID`, `snapshotRevision`, `requiredFiles`, `downloadSizeBytes`, `licenceName/URL`, `gates`) | catalogue + manifest; capabilities stay in the app |
+
+The per-app formats are removed, not read (no legacy, ADR 0002).
+
+---
+
+## 8. Validation
+
+- Golden JSON fixtures for manifest / catalogue / installs, with canonical-form hash vectors.
+- Store client tests: interrupted download + resume, bad sha256, two processes installing the
+  same model, GC with blobs shared between variants, GC with a live lease, catalogue rollback
+  refusal, unknown schema major refusal.
+- Publish script dry-run on LTX-2.5 q8/q6: `common/` dedup measured (expected ≈ 2.7 GB of
+  shared VAE / audio VAE / upscaler / tokenizer, observed on the current local q8/q6).
+
+## 9. Open points
+
+- Manifest signing (beyond HTTPS + sha256 pinning) — deferred (ADR 0003 open question).
+- Team ID for the container name (ADR 0001).
