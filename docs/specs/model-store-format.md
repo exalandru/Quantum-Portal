@@ -246,8 +246,11 @@ Under the lock: copy every blob to `<new>/blobs/…` and verify each copy (size 
 `tmp/` and write `store.json` again without `oldBlobRootBookmark`. A crash before the commit leaves the
 old store intact (the partial copy is removed on retry); after it, the next open finishes the
 deletion recorded in `oldBlobRootBookmark`. If the bookmark
-cannot be resolved (volume unmounted), every operation that needs blobs fails with a typed
-"store offline" error naming the volume; metadata stays readable.
+cannot be resolved (volume unmounted, folder deleted), every operation that needs blobs fails with a
+typed "store offline" error naming the volume; metadata stays readable. A bookmark follows a rename
+or move of the folder within its volume (measured 2026-12-05): the store follows it and refreshes
+the bookmark. Relocation is refused while any running process holds a lease (install in flight or
+resolved model), since apps may open blob URLs lazily.
 
 ### 4.2 `installs.json`
 
