@@ -135,6 +135,10 @@ Identifiers:
 The manifest is serialized as canonical JSON: UTF-8, keys sorted, no insignificant whitespace,
 integers without exponent, no trailing newline. Its identity is `manifestSha256 = sha256(canonical bytes)`.
 The catalogue references manifests by this hash; the store keeps the canonical bytes.
+A client MUST check that fetched manifest and catalogue bytes are already canonical
+(parse → canonical re-encode → byte-equal) and refuse them otherwise. This rejects duplicate keys
+(JSON parsers silently keep one), non-integer or exponent numbers (`1e3`), and any whitespace, so
+the bytes a hash pins are exactly the bytes the client interprets.
 
 ---
 
