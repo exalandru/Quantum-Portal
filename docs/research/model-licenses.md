@@ -28,7 +28,8 @@ Not legal advice. Every verdict below cites a page I read; quotes are verbatim.
 - App end users: must be bound to the AUP and territory (§V.2, Exhibit A). The AUP bans military use, unmarked machine-generated content in public environments, and more.
 - The PE prompt-enhancer (`MiniMax-H3-Image-PE`) is "part of MiniMax-H3-Image" and under the same Agreement. It was derived from Qwen3.8-27B, which the license says is Apache 2.0 (not verified by me).
 
-## 2. Qwen/Qwen-Image-2.1 @d26bb61 (QIS) — **NOT ALLOWED for apps; research-only**
+## 2. Qwen/Qwen-Image-2.1 @d26bb61 (QIS) — **PUBLISH ALLOWED (non-commercial); app use depends on QIS being non-commercial**
+- Re-read 2026-12-05: §2a grants use, reproduction, **distribution and derivative works** for Non-Commercial purposes (= "research or evaluation purposes only", §1i). §3 explicitly allows distributing derivative works "as part of a product or service" subject to §2, with: copy of the Agreement to every recipient (§3a), prominent "modified" notices (§3b), the exact NOTICE text (§3c). §4c: "Qwen" must not be the primary name of the derivative. Nothing forbids publishing quantized weights; the limit is the *purpose* of our distribution: a free, non-monetized download that passes the license to the user is defensible; a paid app, paid suite, or any revenue tied to QIS makes our distribution commercial and requires a license (model-business@notice.qwencloud.com). End-user commercial use is the user's breach, provided we pass the Agreement and label the model "research/evaluation only" in-app.
 - License: Qwen RESEARCH LICENSE AGREEMENT (Release Date Sept 20 2026). https://huggingface.co/Qwen/Qwen-Image-2.1/raw/d26bb61231c349cf6b7896fa83353113880e1ba3/LICENSE. README metadata: `license_name: qwen-research`.
 - Commercial: no. §2.a: "…to use, reproduce, distribute, copy, create derivative works of, and make modifications to the Materials FOR NON-COMMERCIAL PURPOSES ONLY." §1.i: "'Non-Commercial' shall mean for research or evaluation purposes only." §2.b: no commercial purpose "without obtaining a separate commercial license" (model-business@notice.qwencloud.com).
   - A paid app is out. A free consumer app for creative use is also not "research or evaluation", so I treat it as outside the grant.
@@ -125,7 +126,7 @@ Not legal advice. Every verdict below cites a page I read; quotes are verbatim.
 | # | Model | License | Publish q-variants on HF | Commercial | Gate on our repo | Must ship | Verdict |
 |---|---|---|---|---|---|---|---|
 | 1 | MiniMax-H3-Image | MiniMax Community (excl. EU/UK/KR/US) | Only outside excluded territories | <$1M, no Hosted Service, UI "MiniMax-H3-Image" | Not mandated; recipients bound | License, NOTICE, change notes | **NO / blocked by territory** |
-| 2 | Qwen-Image-2.1 (+VAE) | Qwen Research (non-commercial) | Research use only | **No** | Not mandated | License, NOTICE, change notes, no "Qwen" as primary name | **NO for apps** |
+| 2 | Qwen-Image-2.1 (+VAE) | Qwen Research (non-commercial) | Yes (non-commercial distribution, §2a/§3) | **No** | Not mandated; in-app acceptance + "research/evaluation only" label | License, NOTICE, change notes, no "Qwen" as primary name | **YES on HF; in app only if QIS is free and non-monetized** |
 | 3 | Krea-2-Turbo (+Qwen3-VL TE, Apache) | Krea 2 Community | Yes, name must start "Krea" | <$1M company-wide | Recipients must be bound; gate recommended | License, NOTICE, "modified", AUP, content filter | **CONDITIONAL** |
 | 4 | Anima (Cosmos-Predict2) | CircleStone NC v1.2 + NVIDIA Open Model | NC only (individual may sell weights) | **No** (any end-user product) | Not mandated | License, notice, "modified", NVIDIA notice + "Built on NVIDIA Cosmos" | **NO for apps** |
 | 5 | Gemma-4-E4B-it | Apache-2.0 (mlx-community tag `gemma` is stale) | Yes | Yes | No | Apache text, changes | **YES** |
@@ -136,7 +137,8 @@ Not legal advice. Every verdict below cites a page I read; quotes are verbatim.
 | 10 | Real-ESRGAN compact | BSD-3-Clause | Yes | Yes | No | Copyright + disclaimer | **YES** |
 
 ## Publishing NOT allowed or unclear
-- **Not allowed:** MiniMax-H3-Image (EU/UK/KR/US excluded, §V.4 and Exhibit A item 1). Qwen-Image-2.1 (research/evaluation only). Anima (non-commercial; end-user-facing use is not "Non-Commercial Purpose"). The only open path for the last two is a commercial license (Qwen: model-business@notice.qwencloud.com; CircleStone: tdrussell@circlestone.ai).
+- **Not allowed:** MiniMax-H3-Image (EU/UK/KR/US excluded, §V.4 and Exhibit A item 1). Anima (non-commercial; end-user-facing use is not "Non-Commercial Purpose"). The only open path for Anima is a commercial license (CircleStone: tdrussell@circlestone.ai).
+- **Conditional on the app's business model:** Qwen-Image-2.1 — publishing the quantized derivative is allowed; shipping it in QIS is compatible only while QIS (and the suite access to it) is free and non-monetized. Commercial license: model-business@notice.qwencloud.com.
 - **Conditional:** Krea-2-Turbo (<$1M revenue, "Krea" prefix, content filter). LTX-2.5 (<$10M, transfer notice, flow-down of AUP and anti-watermark-removal).
 - **Unclear / UNKNOWN:** SD-2.1-base terms (gated, unread); numz "7b sharp" provenance; Nomos-v2 upstream data licenses; exact Krea PDF text at the pinned revision; whether the Krea text encoder is byte-identical to Qwen3-VL-4B-Instruct; LTX license at the pinned HF revision (read from GitHub `main`).
 
@@ -150,5 +152,5 @@ Not legal advice. Every verdict below cites a page I read; quotes are verbatim.
 2. **Gated (`gated: auto` or manual), `license: other`, upstream license file + NOTICE + AUP link in the repo:**
    - Krea: repo name starting "Krea" (e.g. `Krea-2-Turbo-MLX-q4`), `license_name: krea-2-community-license`, NOTICE text exactly as in §3.1(c) plus "modified" statement. App needs a first-run license/AUP acceptance and an NSFW filter. Only proceed if group revenue is <$1M.
    - LTX-2.5: `license_name: ltx-2.x-community-license-agreement`, complete license copy, AUP, and an attestation prompt for the §3.5 Commercial Entity rule. Preserve any latent-disclosure/watermark behaviour in the MLX port. Only proceed if revenue is <$10M.
-3. **Do not publish** MiniMax-H3-Image, Qwen-Image-2.1, or Anima derivatives, and do not ship them in the apps, until a written commercial license is obtained. Keep QIS working with Krea plus the Apache-licensed alternatives for now.
+3. **Do not publish** MiniMax-H3-Image or Anima derivatives, and do not ship them in the apps, until a written commercial license is obtained. Keep QIS working with Krea plus the Apache-licensed alternatives for now.
 4. In every app, show an "Open-source notices" screen (Apache/BSD/MIT/CC-BY texts), per-model license acceptance for the gated models, and download from `exalandru` only after acceptance.
