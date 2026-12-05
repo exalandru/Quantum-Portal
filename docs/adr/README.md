@@ -9,6 +9,6 @@
 | [0005](0005-app-install-and-update.md) | Apps installed/updated by the Portal from a public release channel | Proposed (needs Developer ID) |
 | [0006](0006-user-converted-models.md) | Restricted-license models keep user-side download + on-device conversion | Accepted (amends 0003) |
 | [0007](0007-shared-design-system-quantumui.md) | Shared SwiftUI design system (`QuantumUI`) in QuantumKit | Accepted (extends 0004) |
-| [0008](0008-local-content-filter.md) | License-required content filtering runs locally, per model | Accepted |
+| [0008](0008-local-content-filter.md) | License-required content filtering runs locally, per model | Accepted (amended: Show anyway, dev bypass, release gate) |
 
 Product intent: [../VISION.md](../VISION.md). Per-model distribution: [../models.md](../models.md). Store format: [../specs/model-store-format.md](../specs/model-store-format.md). License research: [../research/model-licenses.md](../research/model-licenses.md).

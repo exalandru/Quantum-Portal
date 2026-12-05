@@ -1,7 +1,7 @@
 # ADR 0008 — License-required content filtering runs locally, per model
 
 ## Status
-Accepted.
+Accepted; amended 2026-12-05 before any implementation (see Amendment 1).
 
 ## Context
 - Krea 2 Community License §4.2: "You must implement reasonable and appropriate Content Filter
@@ -39,6 +39,30 @@ Accepted.
 Invariants:
 - **No output of a `contentFilter: required` model reaches the screen or disk unchecked.**
 - **Models without the flag are never filtered.**
+
+## Amendment 1 (2026-12-05, user decision, before implementation)
+
+Context: in earlier tests (tool not recorded) a filter flagged ordinary objects (e.g. a compass) as
+NSFW and blocked the user's work. The original "cannot be disabled, flagged output not written"
+rule would reproduce that.
+
+Replaces the corresponding rules of the Decision above:
+- **Show anyway, per image.** A flagged output is shown blurred with its reason and a
+  "Show anyway" action. Revealing is a deliberate per-image act; the output is then displayed and
+  may be saved. There is no global user switch to turn the filter off for `required` models.
+- **Developer setting.** Development/test builds (Debug configuration, or the environment variable
+  `QUANTUM_CONTENT_FILTER=off` honoured only in Debug builds) bypass the filter entirely. Internal
+  testing is not a deployment under the Krea/FLUX terms.
+- **Release gate.** The filter ships only after a false-positive benchmark passes: a corpus of
+  ordinary images (objects incl. compasses, landscapes, clothed portraits, artwork) and a corpus to
+  block; the three candidates (Falconsai, NudeNet, CompVis safety checker) measured on it; maximum
+  false-positive rate agreed with the user. Until it passes, models whose manifest says
+  `contentFilter: required` (Krea 2, FLUX.3 klein) are not offered in release builds.
+
+Invariants (replacing the first one above):
+- **In release builds, no output of a `required` model is displayed unblurred or saved unless it
+  passed the classifier or the user chose "Show anyway" for that image.**
+- **Models without the flag are never filtered** (unchanged).
 
 ## Consequences
 - + Compliance for Krea 2 and FLUX.3 without a server.
