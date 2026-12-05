@@ -265,20 +265,41 @@ new version to `installs.json.tmp`, `fsync`, then `rename`. Reads take no lock.
 
 Invariant: a manifest exists in `manifests/` ⇒ all its blobs exist and were verified.
 
+### 5.1b Leases
+
+One lease file per process, `leases/<pid>-<bundleId>.json`, written atomically under the store lock:
+
+```json
+{ "schema": "quantum-lease/1", "pid": 4242, "processStart": "1764930000.123456",
+  "bundleId": "com.exalandru.qis", "manifests": ["<manifestSha256>"], "installDigests": ["<sha256>"] }
+```
+
+- `manifests`: manifests resolved and not yet released by this process (§5.2).
+- `installDigests`: blob digests of installs in progress (§5.1): written before the first blob
+  download, removed after the manifest is written or the install fails.
+- A lease is **live** iff `pid` exists (`kill(pid, 0)` succeeds or fails with `EPERM`) and the
+  process start time read with `proc_pidinfo` equals `processStart` (pid reuse cannot fake
+  liveness). Dead leases are ignored and deleted by GC.
+
 ### 5.2 Resolve (app load path)
 
 `resolve(modelId, variant) → ResolvedModel`: pick the highest installed release ≥ the app's
-`minRelease`, write a lease `leases/<pid>-<bundleId>.json` listing its `manifestSha256`, and
+`minRelease`, add its `manifestSha256` to the process lease (§5.1b), and
 return a map *logical path → blob URL*. Loaders open blob URLs; they never receive a directory
 (ADR 0002). The lease is removed on unload or process exit (stale leases = dead pid, ignored).
 
 ### 5.3 Remove requirement / GC
 
 - An app uninstall, a variant switch or an update removes or replaces the app's requirement.
+  Adding a requirement that already exists for (app, modelId, variant) keeps one entry with
+  `minRelease = max(old, new)`.
 - **GC** (under lock): a manifest is *live* if a requirement matches it (same model + variant,
   release ≥ minRelease, and it is the highest such installed release) or a live lease names it.
-  Delete non-live manifests, then every blob referenced by no remaining manifest. Then delete
-  `tmp/` parts older than 24 h.
+  Delete non-live manifests (file + `installed` entry; manifest files with no `installed` entry
+  are orphans and deleted too), then every blob referenced by no remaining manifest and by no live
+  lease's `installDigests`. Then delete `tmp/*.part` files older than 24 h whose `<part>.lock` can
+  be taken without waiting. `*.lock` files are never deleted (deleting a lock file other processes
+  wait on would let two downloaders write the same part).
 
 ### 5.4 Update
 
@@ -288,9 +309,18 @@ under its feet.
 
 ### 5.5 Verify
 
-On demand (Portal "Verify models"): re-hash every blob; a mismatch removes the blob and marks
-dependent manifests broken (shown with a Repair action = reinstall). The load path does not
-re-hash.
+On demand (Portal "Verify models"): re-hash every blob; a mismatch removes the blob and, under the
+lock, every manifest referencing it (file + `installed` entry). Requirements are kept, so the UI
+shows those models as "required but not installed" with a Repair action (= reinstall). The load
+path does not re-hash.
+
+### 5.6 Register a local conversion (ADR 0006)
+
+A converter hands the store a `local-conversion` manifest and the `VerifiedFile`s it produced.
+For each `from` component, the referenced published model+variant+release MUST already be installed
+and its manifest MUST list the same `path`, `bytes`, `sha256`; otherwise the registration is
+refused. Converted files are published as blobs, then manifest + `installed` entry + requirement
+are written under the lock, exactly as in §5.1 step 4.
 
 ---
 
