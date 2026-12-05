@@ -8,5 +8,6 @@
 | [0004](0004-shared-code-quantumkit.md) | Shared code is a source-level package set (QuantumKit) | Accepted (mechanism, store client); engine extraction Proposed |
 | [0005](0005-app-install-and-update.md) | Apps installed/updated by the Portal from a public release channel | Proposed (needs Developer ID) |
 | [0006](0006-user-converted-models.md) | Restricted-license models keep user-side download + on-device conversion | Accepted (amends 0003) |
+| [0007](0007-shared-design-system-quantumui.md) | Shared SwiftUI design system (`QuantumUI`) in QuantumKit | Accepted (extends 0004) |
 
 Product intent: [../VISION.md](../VISION.md). License research: [../research/model-licenses.md](../research/model-licenses.md).
