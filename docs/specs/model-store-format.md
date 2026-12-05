@@ -123,8 +123,9 @@ Identifiers:
 - For `local-conversion`, `source` is absent and `provenance` names the upstream repo/revision
   and the local converter version. Converted files have no `remote`. A component taken from a
   **published** model (ADR 0006) instead carries `"from": {"modelId", "variant", "release"}`
-  and the same file entries (path, bytes, sha256) as in that model's manifest — its blobs are
-  shared, never re-downloaded.
+  and the same `path`, `bytes`, `sha256` as in that model's manifest, **without `remote`**. Installing
+  such a model first installs the referenced published model+variant (which records its own
+  requirement); its blobs are shared, never re-downloaded.
 - `files` holds non-component files (license texts). Every logical path, component or not,
   appears exactly once across `components.*.files[].path` and `files` keys.
 - `totalBytes` = sum of all `bytes`. It is the **download** size before dedup.
