@@ -241,7 +241,8 @@ bytes = publisher error or tampering).
 
 Under the lock: copy every blob to `<new>/blobs/…` and verify each copy (size + sha256); write
 `store.json` with the new `blobRootBookmark` and `oldBlobRootBookmark` = the previous location
-(atomic, the commit point; `null` bookmark = the store root itself); then delete the old `blobs/` and
+(atomic, the commit point; the string `"root"` when the previous location is the store root itself;
+`blobRootBookmark` absent/`null` means the blobs live in the store root); then delete the old `blobs/` and
 `tmp/` and write `store.json` again without `oldBlobRootBookmark`. A crash before the commit leaves the
 old store intact (the partial copy is removed on retry); after it, the next open finishes the
 deletion recorded in `oldBlobRootBookmark`. If the bookmark
