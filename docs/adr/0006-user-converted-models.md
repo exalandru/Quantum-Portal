@@ -32,8 +32,11 @@ for the models listed here).
 
 ## Decision
 - A model is **published** (ADR 0003) when the audit allows redistribution of quantized
-  derivatives to app users; otherwise it is **user-converted**. Current user-converted set:
-  `minimax-h3-image`, `anima`. Every other suite model is published.
+  derivatives to app users; otherwise it is **user-converted**. Current user-converted set at
+  decision time: `minimax-h3-image`, `anima`. The live list is `docs/models.md`.
+- A user-converted model MAY use **published components** when a component is itself
+  redistributable (e.g. MiniMax H3's text encoder = Qwen3-VL-32B, Apache-2.0): the converter
+  consumes the published component and converts only the rest.
 - User-converted flow: the user accepts the upstream license in the app (full text shown,
   territory clause highlighted for MiniMax) → the app downloads the pinned upstream revision
   to the store `tmp/` → converts to the chosen variant (q8/q6/q4, same recipes as for

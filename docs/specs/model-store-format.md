@@ -67,7 +67,8 @@ Identifiers:
     "notice": "NOTICE",
     "acceptance": "click-through",
     "restrictions": ["revenue-threshold"],
-    "label": null
+    "label": null,
+    "contentFilter": "none"
   },
 
   "source": { "repo": "exalandru/LTX-2.5-Quantum-MLX", "revision": "<commit sha>" },
@@ -117,8 +118,13 @@ Identifiers:
 - `source` is present for `published` and `upstream` origins and MUST pin a **commit sha**,
   never a branch. Download URL of a file:
   `https://huggingface.co/{source.repo}/resolve/{source.revision}/{remote}`.
-- For `local-conversion`, `source` is absent, `provenance` names the upstream repo/revision and
-  the local converter version, and every file has no `remote`.
+- `license.contentFilter`: `required` | `none` (ADR 0008). When `required`, every output of the
+  model MUST pass the suite classifier before display or save.
+- For `local-conversion`, `source` is absent and `provenance` names the upstream repo/revision
+  and the local converter version. Converted files have no `remote`. A component taken from a
+  **published** model (ADR 0006) instead carries `"from": {"modelId", "variant", "release"}`
+  and the same file entries (path, bytes, sha256) as in that model's manifest — its blobs are
+  shared, never re-downloaded.
 - `files` holds non-component files (license texts). Every logical path, component or not,
   appears exactly once across `components.*.files[].path` and `files` keys.
 - `totalBytes` = sum of all `bytes`. It is the **download** size before dedup.
