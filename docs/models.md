@@ -4,6 +4,8 @@ One row per suite model: how it reaches the user. Changes only through the licen
 (`docs/research/model-licenses.md`) or a recorded user decision. ADRs 0003 and 0006 define the
 categories; this file is the current list.
 
+Other click-through models: public repo + LICENSE/NOTICE + explicit license block at the top of the model card + in-app acceptance (user decision 2026-12-05).
+
 Distribution: **published** = q8/q6/q4 by `exalandru` (ADR 0003) · **user-converted** = upstream
 download + on-device conversion (ADR 0006) · **upstream** = downloaded as is from its publisher.
 
@@ -11,7 +13,7 @@ download + on-device conversion (ADR 0006) · **upstream** = downloaded as is fr
 |---|---|---|---|---|---|
 | Krea 2 Turbo | QIS | published | click-through | **required** (§4.2) | repo/model name must start with "Krea" |
 | Qwen-Image 2.1 | QIS | published | click-through | — | label "Research / evaluation only"; "Qwen" not the primary name |
-| FLUX.3 klein | QIS | published | click-through (rights granted by BFL) | **required** (§2.e) | under the < $5M Qualifying User clause — user decision 2026-12-05, residual risk accepted |
+| FLUX.3 klein | QIS | published (**gated HF repo**, auto-approve) | click-through (rights granted by BFL) + HF gate | **required** (§2.e) | under the < $5M Qualifying User clause — user decision 2026-12-05, residual risk accepted; Portal signs in to HF for this model (user decision 2026-12-05) |
 | Ideogram 4 | QIS | published | click-through | must not circumvent provided filters/watermarks | non-commercial, suite stays revenue-free |
 | Fibo 2.0 dev + edit turbo | QIS | published | click-through | — | CC BY-NC 4.0; Bria terms beyond the deed not read |
 | MOSS-Image SFT | QIS | published | none | — | Apache-2.0 |
@@ -19,7 +21,7 @@ download + on-device conversion (ADR 0006) · **upstream** = downloaded as is fr
 | Anima (+ Anima-Base companion) | QIS | user-converted | click-through | — | CircleStone NC |
 | Gemma 4 E4B (rewriter) | QIS, QMC | published | none | — | Apache-2.0 |
 | Real-ESRGAN x4plus / anime / general-x4v3 (Hone) | QIS, QVU | published | none | — | BSD-3-Clause |
-| LTX-2.5 (+ Diffusers configs) | QFM | published | click-through | — | LTX-2 Community, < $10M |
+| LTX-2.5 (+ Diffusers configs) | QFM | published (**gated HF repo**, auto-approve) | click-through + HF gate | — | LTX-2 Community, < $10M (§3.5 transfer ban); Portal signs in to HF for this model (user decision 2026-12-05) |
 | MiniMax H3 (video) | QFM | user-converted | click-through (territory) | — | text encoder shared with the QIS row above |
 | Wan 2.2 / 2.1 VAE, UMT5 / lightx2v distill | QFM | published | none | — | Apache-2.0 |
 | SkyReels V3 R2V | QFM | published | click-through | — | "Skywork" mention required — user decision 2026-12-05 |
