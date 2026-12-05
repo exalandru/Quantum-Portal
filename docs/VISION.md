@@ -17,7 +17,8 @@ the cost of changing paths and formats is minimal.
 
 - **Shared model store**: one store for the whole suite, usable with or without the Portal.
 - **Pre-quantized models**: every model is published by us on Hugging Face (`exalandru`)
-  in q8, q6 and q4. Apps never download original weights and never convert locally.
+  in q8, q6 and q4. Apps never download original weights and never convert locally,
+  except for models whose license forbids our redistribution (ADR 0006).
 - **Model management UI**: what is installed, by which app it is needed, size per app,
   download / update / remove.
 - **App install & update**: install, update and launch every suite app from one place.
@@ -30,9 +31,12 @@ the cost of changing paths and formats is minimal.
 
 ## Principles
 
+- Every suite app is and stays **free and open source** (this is also what makes the
+  non-commercial Qwen-Image-2.1 license usable, see ADR 0006).
+
 - The Portal is **optional**: every app reads and writes the shared store through the same
   shared client package; the Portal is a management UI on top of it.
-- No legacy: per-app model directories, per-app manifest formats and on-device converters
-  are removed, not kept as fallbacks.
+- No legacy: per-app model directories and per-app manifest formats are removed; on-device
+  converters remain only for user-converted models (ADR 0006).
 
 Decisions: see [docs/adr/](adr/README.md).

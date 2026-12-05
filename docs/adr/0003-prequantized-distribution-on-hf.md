@@ -1,8 +1,9 @@
 # ADR 0003 — Models are distributed pre-quantized (q8, q6, q4) from the `exalandru` Hugging Face account
 
 ## Status
-Accepted for distribution model and variants. **Repo access mode (public vs gated) pending
-the license audit** (`docs/research/model-licenses.md`).
+Accepted for distribution model and variants. Amended by ADR 0006 (models whose license
+forbids our redistribution are converted on the user's Mac). Access mode per repo follows
+the license audit (`docs/research/model-licenses.md`).
 
 ## Context
 
