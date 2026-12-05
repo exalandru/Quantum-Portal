@@ -229,8 +229,24 @@ metadata always stays in the container. `tmp/` MUST be on the same volume as `bl
 
 ```json
 { "schema": "quantum-store/1", "blobRootBookmark": null, "lastCatalogSequence": 42,
-  "createdAt": "…" }
+  "lastCatalogSha256": "…", "createdAt": "…" }
 ```
+
+The last accepted catalogue bytes are cached at `catalog.json` in the store root (offline use).
+A fetched catalogue with `sequence` lower than `lastCatalogSequence` is refused; with an equal
+sequence it is accepted only if its sha256 equals `lastCatalogSha256` (same sequence, different
+bytes = publisher error or tampering).
+
+### 4.3 Relocating the blobs
+
+Under the lock: copy every blob to `<new>/blobs/…` and verify each copy (size + sha256); write
+`store.json` with the new `blobRootBookmark` and `oldBlobRootBookmark` = the previous location
+(atomic, the commit point; `null` bookmark = the store root itself); then delete the old `blobs/` and
+`tmp/` and write `store.json` again without `oldBlobRootBookmark`. A crash before the commit leaves the
+old store intact (the partial copy is removed on retry); after it, the next open finishes the
+deletion recorded in `oldBlobRootBookmark`. If the bookmark
+cannot be resolved (volume unmounted), every operation that needs blobs fails with a typed
+"store offline" error naming the volume; metadata stays readable.
 
 ### 4.2 `installs.json`
 
@@ -280,6 +296,8 @@ One lease file per process, `leases/<pid>-<bundleId>.json`, written atomically u
 - A lease is **live** iff `pid` exists (`kill(pid, 0)` succeeds or fails with `EPERM`) and the
   process start time read with `proc_pidinfo` equals `processStart` (pid reuse cannot fake
   liveness). Dead leases are ignored and deleted by GC.
+- A lease file that cannot be decoded (e.g. a newer `quantum-lease/2`) whose file-name pid is a
+  running process makes GC refuse to run (fail closed): what it protects is unknown.
 
 ### 5.2 Resolve (app load path)
 
