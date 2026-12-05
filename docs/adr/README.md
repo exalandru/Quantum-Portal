@@ -1,0 +1,11 @@
+# Architecture Decision Records
+
+| # | Title | Status |
+|---|---|---|
+| [0001](0001-shared-model-store-location.md) | Shared model store lives in the suite App Group container | Accepted (premise to witness) |
+| [0002](0002-content-addressed-store-and-manifest.md) | Content-addressed blob store and one suite manifest format | Accepted |
+| [0003](0003-prequantized-distribution-on-hf.md) | Models distributed pre-quantized (q8/q6/q4) from `exalandru` on HF | Accepted; access mode pending license audit |
+| [0004](0004-shared-code-quantumkit.md) | Shared code is a source-level package set (QuantumKit) | Accepted (mechanism, store client); engine extraction Proposed |
+| [0005](0005-app-install-and-update.md) | Apps installed/updated by the Portal from a public release channel | Proposed (needs Developer ID) |
+
+Product intent: [../VISION.md](../VISION.md). License research: [../research/model-licenses.md](../research/model-licenses.md).
