@@ -84,4 +84,45 @@ final class AppCatalogueTests: XCTestCase {
             XCTAssertEqual($0 as? AppsError, .unsupportedSchema("quantum-apps/2"))
         }
     }
+
+    // MARK: description + website (D-b)
+
+    func testRealAppsHaveDescriptionAndWebsite() throws {
+        let c = try AppsCatalogue.decodeCanonical(try realBytes())
+        for a in c.apps {
+            XCTAssertFalse(a.description.isEmpty, a.appId)
+            XCTAssertTrue(a.website.hasPrefix("https://www.exalandru.com/"), a.appId)
+        }
+    }
+
+    func testDescriptionAndWebsiteAreRequiredKeys() throws {
+        for key in ["description", "website"] {
+            var tree = try XCTUnwrap(JSONSerialization.jsonObject(with: realBytes()) as? [String: Any])
+            var apps = try XCTUnwrap(tree["apps"] as? [[String: Any]])
+            apps[0].removeValue(forKey: key)
+            tree["apps"] = apps
+            let data = CanonicalJSON.encode(try JSONValue(jsonData: JSONSerialization.data(withJSONObject: tree)))
+            XCTAssertThrowsError(try AppsCatalogue.decodeCanonical(data), key) {
+                guard case .malformed = $0 as? AppsError else { return XCTFail("\($0)") }
+            }
+        }
+    }
+
+    func testEmptyDescriptionRefused() throws {
+        let data = try canonical { $0.apps[0].description = "  " }
+        XCTAssertThrowsError(try AppsCatalogue.decodeCanonical(data)) { XCTAssertEqual($0 as? AppsError, .invalidDescription(appId: "qis")) }
+    }
+
+    func testBadWebsiteHostRefused() throws {
+        let bad = ["", "http://www.exalandru.com/x", "https://exalandru.com/x", "https://www.exalandru.com.evil.com/",
+                   "https://evil.com/https://www.exalandru.com/", "https://www.exalandru.com@evil.com/", "https://www.exalandru.com:8443/",
+                   "https://user@www.exalandru.com/", "https://www.exalandru.com/a b", "file:///etc/passwd"]
+        for site in bad {
+            let data = try canonical { $0.apps[0].website = site }
+            XCTAssertThrowsError(try AppsCatalogue.decodeCanonical(data), site) {
+                XCTAssertEqual($0 as? AppsError, .invalidWebsite(appId: "qis", website: site))
+            }
+        }
+        _ = try AppsCatalogue.decodeCanonical(try canonical { $0.apps[0].website = "https://www.exalandru.com/quantum-image-studio" })
+    }
 }

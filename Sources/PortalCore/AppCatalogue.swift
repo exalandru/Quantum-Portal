@@ -18,15 +18,21 @@ public struct AppEntry: Codable, Sendable, Hashable {
     public var appId: String
     public var bundleId: String
     public var displayName: String
+    /// One-line tagline.
     public var summary: String
+    /// A few sentences about the app.
+    public var description: String
+    /// Page of the app on `AppsCatalogue.websitePrefix`.
+    public var website: String
     /// Repository of the GitHub owner `AppsCatalogue.githubOwner` that publishes the app's releases.
     public var githubRepo: String
     public var requirements: [AppRequirement]
 
     public init(appId: String, bundleId: String, displayName: String, summary: String,
+                description: String = "", website: String = "https://www.exalandru.com/",
                 githubRepo: String, requirements: [AppRequirement]) {
         self.appId = appId; self.bundleId = bundleId; self.displayName = displayName
-        self.summary = summary; self.githubRepo = githubRepo; self.requirements = requirements
+        self.summary = summary; self.description = description; self.website = website; self.githubRepo = githubRepo; self.requirements = requirements
     }
 }
 
@@ -39,6 +45,8 @@ public enum AppsError: Error, Equatable, Sendable {
     case duplicateAppId(String)
     case duplicateBundleId(String)
     case invalidBundleId(appId: String)
+    case invalidDescription(appId: String)
+    case invalidWebsite(appId: String, website: String)
     case invalidRequirement(appId: String, detail: String)
     case invalidGithubRepo(appId: String, repo: String)
     case duplicateGithubRepo(String)
@@ -51,6 +59,8 @@ extension AppsCatalogue {
     /// Team ID the apps must be signed with. `nil` until the suite has a Developer ID (ADR 0005, interim):
     /// then ad-hoc signatures are accepted. A constant, never read from data.
     public static let requiredTeamID: String? = nil
+    /// Every app page lives under this prefix (a Portal constant, never data).
+    public static let websitePrefix = "https://www.exalandru.com/"
 
     /// Decodes fetched or bundled bytes: the bytes must be canonical JSON (spec §2.3), the schema known,
     /// every rule of §3.4 satisfied.
@@ -84,6 +94,12 @@ extension AppsCatalogue {
             guard !app.bundleId.isEmpty, bundleIds.insert(app.bundleId).inserted else {
                 throw AppsError.duplicateBundleId(app.bundleId)
             }
+            guard !app.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw AppsError.invalidDescription(appId: app.appId)
+            }
+            guard Self.isValidWebsite(app.website) else {
+                throw AppsError.invalidWebsite(appId: app.appId, website: app.website)
+            }
             guard Self.isValidRepo(app.githubRepo) else {
                 throw AppsError.invalidGithubRepo(appId: app.appId, repo: app.githubRepo)
             }
@@ -101,6 +117,14 @@ extension AppsCatalogue {
                 }
             }
         }
+    }
+
+    /// `https://www.exalandru.com/…` without userinfo, port or whitespace.
+    static func isValidWebsite(_ s: String) -> Bool {
+        guard s.hasPrefix(websitePrefix), !s.contains(where: { $0.isWhitespace }),
+              let c = URLComponents(string: s), c.scheme == "https", c.host == "www.exalandru.com",
+              c.user == nil, c.password == nil, c.port == nil else { return false }
+        return true
     }
 
     /// `[A-Za-z0-9._-]+`, not `.` or `..`, checked on bytes.

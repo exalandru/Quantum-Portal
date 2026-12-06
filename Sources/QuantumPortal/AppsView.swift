@@ -121,9 +121,11 @@ struct AppDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 hero
+                aboutBlock
                 if let release = row.release, row.updateAvailable != nil || row.state == .notInstalled, let notes = release.notes {
-                    section(header: row.updateAvailable != nil ? "What\u{2019}s new in \(release.version)" : "Release \(release.version)") {
-                        Text(Self.notesText(notes)).font(Theme.fontSM()).foregroundStyle(Theme.muted).lineLimit(14)
+                    section(header: row.updateAvailable != nil ? "What\u{2019}s new in \(release.version)" : "Release \(release.version)",
+                            link: ("Changelog", { model.openChangelog(row.id) })) {
+                        CappedHeight(maxHeight: PortalMetrics.notesMaxHeight) { MarkdownView(notes) }
                             .padding(.horizontal, Theme.s4).padding(.vertical, Theme.s3)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(RoundedRectangle(cornerRadius: Theme.radiusLg).fill(Theme.panel))
@@ -184,16 +186,30 @@ struct AppDetail: View {
         .clipped()
     }
 
-    /// GitHub release notes are Markdown; inline styling is kept, line breaks too.
-    static func notesText(_ notes: String) -> AttributedString {
-        let plain = notes.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
-            var l = String(line)
-            while l.hasPrefix("#") { l.removeFirst() }
-            if l != line { l = l.trimmingCharacters(in: .whitespaces).uppercased() }
-            if l.hasPrefix("- ") { l = "\u{2022} " + l.dropFirst(2) }
-            return l
-        }.joined(separator: "\n")
-        return (try? AttributedString(markdown: plain, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(plain)
+    /// Tagline, description, Website and Changelog (decision D-c).
+    var aboutBlock: some View {
+        let hasRelease: Bool = { if case .noRelease? = row.lookup { return false }; return true }()
+        return VStack(alignment: .leading, spacing: Theme.s3) {
+            Text(row.entry.summary).font(Theme.fontMD(.semibold)).foregroundStyle(Theme.text)
+            Text(row.entry.description).font(Theme.fontSM()).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: PortalMetrics.aboutTextWidth, alignment: .leading)
+            HStack(spacing: Theme.s2) {
+                Button {
+                    if let url = URL(string: row.entry.website) { NSWorkspace.shared.open(url) }
+                } label: { QButtonLabel(symbol: "safari", title: "Website") }
+                    .buttonStyle(QButtonStyle())
+                    .help(row.entry.website)
+                Button { model.openChangelog(row.id) } label: { QButtonLabel(symbol: "list.bullet.rectangle", title: "Changelog") }
+                    .buttonStyle(QButtonStyle())
+                    .disabled(!hasRelease)
+                    .help(hasRelease ? "Every release of \(row.entry.displayName)" : "No release yet")
+            }
+        }
+        .padding(.horizontal, Theme.s4).padding(.vertical, Theme.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panelCard()
+        .padding(.horizontal, Theme.s5).padding(.top, Theme.s4)
     }
 
     @ViewBuilder var releaseTag: some View {
@@ -238,11 +254,15 @@ struct AppDetail: View {
         }
     }
 
-    func section<C: View>(header: String, trailing: QTag? = nil, @ViewBuilder content: () -> C) -> some View {
+    func section<C: View>(header: String, trailing: QTag? = nil, link: (title: String, action: () -> Void)? = nil,
+                          @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: Theme.s3) {
             HStack(spacing: Theme.s2) {
                 QHeaderLabel(header)
                 Spacer(minLength: 0)
+                if let link {
+                    Button(link.title, action: link.action).buttonStyle(.plain).font(Theme.fontXS()).foregroundStyle(Theme.accent)
+                }
                 if let trailing { trailing }
             }
             content()

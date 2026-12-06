@@ -44,12 +44,22 @@ struct QuitRequest: Identifiable {
     var job: AppInstallCenter.Job
 }
 
+enum ChangelogState {
+    case loading
+    case loaded([ChangelogRelease])
+    case failed(String)
+}
+
 @MainActor
 @Observable
 final class PortalModel {
     var section: PortalSection = .apps
     var selectedAppId: String?
     var modelFilter: ModelFilter = .all
+    /// The chosen model type; `nil` = all types. Use `activeCategory`, which drops a type that is no longer present.
+    var selectedCategory: ModelCategory?
+    var changelogAppId: String?
+    private(set) var changelogState: ChangelogState = .loading
     var removeRequest: RemoveRequest?
     var licenseInfo: LicenseSheetContent?
     var notice: Notice?
@@ -280,10 +290,26 @@ final class PortalModel {
 
     func entry(_ modelId: String) -> CatalogueEntry? { catalogue?.models.first { $0.modelId == modelId } }
 
-    var cards: [ModelCard] {
+    /// Cards after the origin filter, before the type filter (the type counts are taken here).
+    var originCards: [ModelCard] {
         guard let apps else { return [] }
         return ModelsLibrary.cards(catalogue: catalogue, apps: apps, installs: installs, installed: installedBlobs,
                                    installedAppIds: Set(installedURLs.keys), filter: modelFilter)
+    }
+
+    var categoryCounts: [(category: ModelCategory, count: Int)] { ModelsLibrary.categoryCounts(originCards) }
+
+    /// True once at least one catalogue model carries a known type (spec §3.2 `category`).
+    var hasCategories: Bool { catalogue?.models.contains { ModelCategory(raw: $0.category) != .other } ?? false }
+
+    var activeCategory: ModelCategory? {
+        guard let c = selectedCategory, categoryCounts.contains(where: { $0.category == c }) else { return nil }
+        return c
+    }
+
+    var cards: [ModelCard] {
+        guard let c = activeCategory else { return originCards }
+        return originCards.filter { $0.category == c }
     }
 
     /// Cards for counting (ignores the filter).
@@ -321,6 +347,9 @@ final class PortalModel {
         let releasesTask = Task { await refreshReleases(force: explicit) }
         do {
             catalogue = try await host.refreshCatalogue()
+            #if DEBUG
+            debugCategorize()
+            #endif
             offline = false
             lastChecked = Date()
         } catch {
@@ -507,6 +536,19 @@ final class PortalModel {
     }
 
     #if DEBUG
+    /// QP_DEBUG_CATEGORIES=1 labels the catalogue in memory by model id (the live catalogue has no `category` yet);
+    /// used only for the models-types screenshot, never persisted.
+    private func debugCategorize() {
+        guard ProcessInfo.processInfo.environment["QP_DEBUG_CATEGORIES"] != nil, var cat = catalogue else { return }
+        for i in cat.models.indices {
+            let id = cat.models[i].modelId
+            cat.models[i].category = id.contains("encoder") ? "text-encoder" : id.contains("gemma") ? "language"
+                : id.hasPrefix("seedvr") || id.contains("esr") || id.hasPrefix("vosr") || id.hasPrefix("drct") ? "upscaling"
+                : id.contains("ace") || id.contains("heart") ? "music" : id.contains("ltx") ? "video" : "image"
+        }
+        catalogue = cat
+    }
+
     /// Debug builds only: `QP_DEBUG_LICENSE=published|converted` shows the license sheet without a real click-through
     /// model (no catalogue model is click-through today). Never compiled into `make app`.
     private func debugPreview() {
@@ -529,6 +571,9 @@ final class PortalModel {
             }
         }
         if let id = env["QP_DEBUG_SELECT"] { selectedAppId = id }
+        if let id = env["QP_DEBUG_CHANGELOG"] { selectedAppId = id; openChangelog(id) }
+        debugCategorize()
+        if env["QP_DEBUG_CATEGORIES"] != nil, env["QP_DEBUG_VIEW"] == "models" { selectedCategory = .upscaling }
         // QP_DEBUG_GET=<modelId>:<variant> starts a real download (screenshots of a running item).
         if let spec = env["QP_DEBUG_GET"]?.split(separator: ":"), spec.count == 2, let e = entry(String(spec[0])),
            let v = Variant(rawValue: String(spec[1])), let apps {
@@ -559,6 +604,32 @@ final class PortalModel {
     }
 
     func appName(_ appId: String) -> String { apps?.apps.first { $0.appId == appId }?.displayName ?? appId }
+
+    // MARK: changelog
+
+    func openChangelog(_ appId: String) {
+        changelogAppId = appId
+        loadChangelog()
+    }
+
+    func closeChangelog() { changelogAppId = nil }
+
+    func loadChangelog() {
+        guard let id = changelogAppId, let repo = apps?.apps.first(where: { $0.appId == id })?.githubRepo else { return }
+        changelogState = .loading
+        let client = releaseClient
+        Task {
+            let result = await client.allReleases(repo: repo)
+            guard changelogAppId == id else { return }
+            switch result {
+            case .releases(let list): changelogState = .loaded(list)
+            case .rateLimited(let reset):
+                changelogState = .failed(reset.map { "GitHub rate limit reached. Try again after \($0.formatted(date: .omitted, time: .shortened))." }
+                                         ?? "GitHub rate limit reached. Try again later.")
+            case .network(let message): changelogState = .failed("Could not load the changelog: \(message)")
+            }
+        }
+    }
 
     func showLicense(_ card: ModelCard) {
         licenseInfo = LicenseSheetContent(entry: card.entry, variant: card.installedVariant ?? card.variants.first?.variant ?? .q8)

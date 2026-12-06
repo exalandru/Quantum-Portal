@@ -30,6 +30,30 @@ public enum ReleaseLookup: Sendable, Hashable {
     public var release: AppRelease? { if case .release(let r) = self { return r }; return nil }
 }
 
+/// One published release in an app's changelog (spec §3.4).
+public struct ChangelogRelease: Sendable, Hashable, Identifiable {
+    public var id: String { tag }
+    public var tag: String
+    public var version: String      // tag without the leading "v"
+    public var title: String?       // GitHub release name when it differs from the tag
+    public var body: String?
+    public var publishedAt: String?
+    public var isPrerelease: Bool
+
+    public init(tag: String, version: String, title: String? = nil, body: String? = nil,
+                publishedAt: String? = nil, isPrerelease: Bool = false) {
+        self.tag = tag; self.version = version; self.title = title; self.body = body
+        self.publishedAt = publishedAt; self.isPrerelease = isPrerelease
+    }
+}
+
+public enum ChangelogLookup: Sendable, Hashable {
+    /// Newest first; empty when the repository has no release.
+    case releases([ChangelogRelease])
+    case rateLimited(resetAt: Date?)
+    case network(String)
+}
+
 /// One HTTP exchange; injected so tests need no network.
 public protocol HTTPFetching: Sendable {
     func fetch(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
@@ -68,6 +92,26 @@ public enum ReleaseParser {
         let notes = (o["body"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         return .release(AppRelease(version: version, tag: tag, dmgURL: url, dmgName: name, size: size,
                                    sha256: String(digest.dropFirst(7)), notes: notes, publishedAt: o["published_at"] as? String))
+    }
+
+    /// Parses a `releases?per_page=100` body: drafts skipped, newest first (by `published_at`, API order on ties).
+    public static func parseAll(_ data: Data) -> [ChangelogRelease]? {
+        guard let any = try? JSONSerialization.jsonObject(with: data), let list = any as? [[String: Any]] else { return nil }
+        var out: [ChangelogRelease] = []
+        for o in list {
+            if (o["draft"] as? Bool) == true { continue }
+            guard let tag = o["tag_name"] as? String, !tag.isEmpty else { continue }
+            let name = (o["name"] as? String).flatMap { $0.isEmpty || $0 == tag ? nil : $0 }
+            let body = (o["body"] as? String).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+            out.append(ChangelogRelease(tag: tag, version: tag.hasPrefix("v") ? String(tag.dropFirst()) : tag,
+                                        title: name, body: body, publishedAt: o["published_at"] as? String,
+                                        isPrerelease: (o["prerelease"] as? Bool) == true))
+        }
+        let indexed = out.enumerated().sorted { a, b in
+            let da = a.element.publishedAt ?? "", db = b.element.publishedAt ?? ""
+            return da != db ? da > db : a.offset < b.offset
+        }
+        return indexed.map(\.element)
     }
 
     static func isSha256(_ s: String) -> Bool {
@@ -158,6 +202,59 @@ public actor ReleaseClient {
             try? FileManager.default.removeItem(at: bodyURL(repo))
             try? FileManager.default.removeItem(at: etagURL(repo))
             return .noRelease
+        case 403, 429:
+            let reset = http.value(forHTTPHeaderField: "X-RateLimit-Reset").flatMap(TimeInterval.init).map { Date(timeIntervalSince1970: $0) }
+            return .rateLimited(resetAt: reset)
+        default:
+            return .network("HTTP \(http.statusCode)")
+        }
+    }
+
+    // MARK: full changelog
+
+    private func allBodyURL(_ repo: String) -> URL { cacheDir.appendingPathComponent("\(repo).all.json") }
+    private func allEtagURL(_ repo: String) -> URL { cacheDir.appendingPathComponent("\(repo).all.etag") }
+
+    /// Every published release of `repo`, newest first (the changelog sheet). Same headers, ETag cache and
+    /// rate-limit handling as `latest`; a repository without releases (404) is an empty list.
+    public func allReleases(repo: String) async -> ChangelogLookup {
+        guard AppsCatalogue.isValidRepo(repo),
+              let url = URL(string: "https://api.github.com/repos/\(owner)/\(repo)/releases?per_page=100") else {
+            return .network("invalid repository name")
+        }
+        var req = URLRequest(url: url)
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        req.setValue("QuantumPortal/\(userAgent)", forHTTPHeaderField: "User-Agent")
+        req.timeoutInterval = 20
+        let cachedBody = try? Data(contentsOf: allBodyURL(repo))
+        if cachedBody != nil, let etag = try? String(contentsOf: allEtagURL(repo), encoding: .utf8), !etag.isEmpty {
+            req.setValue(etag, forHTTPHeaderField: "If-None-Match")
+        }
+        func fromCache() -> ChangelogLookup? {
+            guard let cachedBody, let list = ReleaseParser.parseAll(cachedBody) else { return nil }
+            return .releases(list)
+        }
+        let data: Data, http: HTTPURLResponse
+        do { (data, http) = try await fetcher.fetch(req) } catch {
+            return fromCache() ?? .network((error as? URLError)?.localizedDescription ?? "\(error)")
+        }
+        switch http.statusCode {
+        case 200:
+            guard let list = ReleaseParser.parseAll(data) else { return .network("unreadable release data") }
+            try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+            try? data.write(to: allBodyURL(repo), options: .atomic)
+            if let etag = http.value(forHTTPHeaderField: "ETag") {
+                try? etag.write(to: allEtagURL(repo), atomically: true, encoding: .utf8)
+            } else {
+                try? FileManager.default.removeItem(at: allEtagURL(repo))
+            }
+            return .releases(list)
+        case 304:
+            return fromCache() ?? .network("HTTP 304 without a cached answer")
+        case 404:
+            try? FileManager.default.removeItem(at: allBodyURL(repo))
+            try? FileManager.default.removeItem(at: allEtagURL(repo))
+            return .releases([])
         case 403, 429:
             let reset = http.value(forHTTPHeaderField: "X-RateLimit-Reset").flatMap(TimeInterval.init).map { Date(timeIntervalSince1970: $0) }
             return .rateLimited(resetAt: reset)

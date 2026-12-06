@@ -32,6 +32,10 @@ enum PortalMetrics {
     static let hoverBackdropPad: CGFloat = 8        // .mc .hov padding-left
     static let sheetWidth: CGFloat = 720            // .sheet
     static let sheetMaxHeight: CGFloat = 720
+    static let changelogWidth: CGFloat = 640        // D-d changelog sheet
+    static let changelogBodyMaxHeight: CGFloat = 540   // 720 minus head and foot
+    static let aboutTextWidth: CGFloat = 640        // D-c description max width
+    static let notesMaxHeight: CGFloat = 14 * 18    // 14 lines of 13 pt text
     static let sheetIcon: CGFloat = 56              // .sh-head .aicon
     static let bannerPadX: CGFloat = 14             // .banner padding 12 14
     static let bannerPadY: CGFloat = 12

@@ -9,7 +9,9 @@ struct ModelsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                header.padding(.bottom, Theme.s4)
+                header.padding(.bottom, Theme.s3)
+                // Types appear once the catalogue carries them: a filter or tag that can only say "Other" is noise.
+                if portal.hasCategories { typeFilter.padding(.bottom, Theme.s4) }
                 StorageCard().padding(.bottom, Theme.s4)
                 let cards = portal.cards
                 if cards.isEmpty {
@@ -39,6 +41,20 @@ struct ModelsView: View {
             QSegmented(items: ModelFilter.allCases.map { QSegItem(id: $0, label: $0.title) }, selected: portal.modelFilter) {
                 portal.modelFilter = $0
             }
+        }
+    }
+}
+
+extension ModelsView {
+    /// "All types" + every type present in the catalogue (after the origin filter), with counts.
+    var typeFilter: some View {
+        let counts = portal.categoryCounts
+        let total = counts.reduce(0) { $0 + $1.count }
+        var items = [QSegItem<ModelCategory?>(id: nil, label: "All types", count: total)]
+        items += counts.map { QSegItem<ModelCategory?>(id: $0.category, label: $0.category.title, count: $0.count) }
+        return HStack(spacing: Theme.s2) {
+            QSegmented(items: items, selected: portal.activeCategory) { portal.selectedCategory = $0 }
+            Spacer(minLength: 0)
         }
     }
 }
@@ -104,6 +120,7 @@ struct ModelCardView: View {
             QFlowLayout(spacing: Theme.s1) {
                 if let v = card.installedVariant { QTag(card.isFixed ? "installed" : v.rawValue, style: .live, mono: true) }
                 else { QTag("Not installed") }
+                if portal.hasCategories { QTag(card.category.title) }
                 QTag(licenseLabel, style: card.entry.license.acceptance == .clickThrough ? .warn : .plain, icon: "doc.text")
                 if card.entry.origin == .localConversion { QTag("Converted on this Mac", style: .warn) }
                 if card.entry.origin == .upstream { QTag("From publisher, as is") }

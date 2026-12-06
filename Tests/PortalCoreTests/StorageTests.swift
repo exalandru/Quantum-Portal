@@ -88,6 +88,58 @@ final class StorageTests: XCTestCase {
     }
 }
 
+final class CategoryTests: XCTestCase {
+    func e(_ id: String, _ origin: Origin, _ category: String?) -> CatalogueEntry {
+        CatalogueEntry(modelId: id, displayName: id, origin: origin, license: CatalogueLicense(id: "l", acceptance: .none),
+                       release: 1, category: category, variants: ["q8": CatalogueVariant(totalBytes: 10)])
+    }
+
+    func testRawValuesAndFallback() {
+        XCTAssertEqual(ModelCategory(raw: "text-encoder"), .textEncoder)
+        XCTAssertEqual(ModelCategory(raw: "music"), .music)
+        XCTAssertEqual(ModelCategory(raw: nil), .other)
+        XCTAssertEqual(ModelCategory(raw: "something-new"), .other)
+        XCTAssertEqual(ModelCategory.allCases.map(\.title), ["Image generation", "Video generation", "Upscaling", "Music & audio",
+                                                              "Language models", "Text encoders", "Other"])
+    }
+
+    func testDecodeWithAndWithoutCategory() throws {
+        func decode(_ extra: String) throws -> CatalogueEntry {
+            let json = #"{"displayName":"M","license":{"acceptance":"none","id":"l"},"modelId":"mm","origin":"published","variants":{}\#(extra)}"#
+            return try JSONDecoder().decode(CatalogueEntry.self, from: Data(json.utf8))
+        }
+        XCTAssertNil(try decode("").category)
+        XCTAssertEqual(try decode(#","category":"upscaling""#).category, "upscaling")
+        XCTAssertEqual(ModelCategory(raw: try decode(#","category":"holograms""#).category), .other)
+    }
+
+    func testCategoryFilterAndCountsCombineWithOrigin() {
+        let apps = AppsCatalogue(sequence: 1, generatedAt: "t", apps: [])
+        let cat = Catalogue(sequence: 1, generatedAt: "t", models: [
+            e("img1", .published, "image"), e("img2", .localConversion, "image"), e("up1", .published, "upscaling"),
+            e("enc", .published, "text-encoder"), e("mystery", .published, nil), e("odd", .upstream, "zzz"),
+        ])
+        let none = Installs(requirements: [], installed: [])
+        let have = [InstalledBlobs(modelId: "img1", variant: .q8, release: 1, blobs: ["a": 1]),
+                    InstalledBlobs(modelId: "up1", variant: .q8, release: 1, blobs: ["b": 1])]
+        func cards(_ f: ModelFilter = .all, _ c: ModelCategory? = nil) -> [ModelCard] {
+            ModelsLibrary.cards(catalogue: cat, apps: apps, installs: none, installed: have, installedAppIds: [], filter: f, category: c)
+        }
+        XCTAssertEqual(cards(.all, .image).map(\.modelId), ["img1", "img2"])
+        XCTAssertEqual(cards(.all, .other).map(\.modelId), ["mystery", "odd"])
+        XCTAssertEqual(cards(.converted, .image).map(\.modelId), ["img2"])
+        XCTAssertEqual(cards(.converted, .upscaling).map(\.modelId), [])
+        let counts = ModelsLibrary.categoryCounts(cards(.all))
+        XCTAssertEqual(counts.map(\.category), [.image, .upscaling, .textEncoder, .other])   // only present ones, enum order
+        XCTAssertEqual(counts.map(\.count), [2, 1, 1, 2])
+        let published = ModelsLibrary.categoryCounts(cards(.published))
+        XCTAssertEqual(published.map(\.category), [.image, .upscaling])   // installed published models only
+        XCTAssertEqual(published.map(\.count), [1, 1])
+        XCTAssertEqual(ModelsLibrary.categoryCounts(cards(.available)).map(\.count), [1, 1, 2])
+        XCTAssertEqual(cards(.published, .image).count, published.first { $0.category == .image }?.count)
+    }
+}
+
 final class SchedulerTests: XCTestCase {
     func key(_ m: String, _ v: Variant = .q8) -> ModelKey { ModelKey(modelId: m, variant: v) }
 

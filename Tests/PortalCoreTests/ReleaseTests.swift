@@ -207,6 +207,79 @@ final class ReleaseTests: XCTestCase {
         let r = await client(f, dir: try tempDir()).latest(repo: repo, force: true)
         XCTAssertEqual(r, .network("HTTP 502"))
     }
+
+    // MARK: full changelog (D-d)
+
+    static let qmcAll = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("Fixtures/qmc-releases.json")
+
+    /// The real QMC list plus synthetic siblings: a draft, a pre-release, an older and a newer release (API order scrambled).
+    func listPayload() throws -> Data {
+        let real = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: Self.qmcAll)) as? [[String: Any]])
+        func make(_ tag: String, _ date: String, draft: Bool = false, pre: Bool = false, body: String = "notes") -> [String: Any] {
+            ["tag_name": tag, "name": tag, "draft": draft, "prerelease": pre, "published_at": date, "body": body, "assets": []]
+        }
+        let list = [make("v0.9.0", "2026-11-01T10:00:00Z")] + real
+            + [make("v1.1.0-beta.1", "2026-12-04T10:00:00Z", pre: true), make("v1.2.0", "2026-12-05T10:00:00Z", draft: true),
+               make("v1.0.1", "2026-12-03T10:00:00Z")]
+        return try JSONSerialization.data(withJSONObject: list)
+    }
+
+    func testAllReleasesParsing() throws {
+        let list = try XCTUnwrap(ReleaseParser.parseAll(listPayload()))
+        XCTAssertEqual(list.map(\.tag), ["v1.1.0-beta.1", "v1.0.1", "v1.0.0", "v0.9.0"])   // draft skipped, newest first
+        XCTAssertEqual(list.map(\.isPrerelease), [true, false, false, false])
+        XCTAssertEqual(list[2].version, "1.0.0")
+        XCTAssertTrue(try XCTUnwrap(list[2].body).contains("## Models"))
+        XCTAssertNil(ReleaseParser.parseAll(Data("{}".utf8)))
+    }
+
+    func testRealQMCListHasOneReleaseWithBody() throws {
+        let list = try XCTUnwrap(ReleaseParser.parseAll(Data(contentsOf: Self.qmcAll)))
+        XCTAssertEqual(list.map(\.tag), ["v1.0.0"])
+        XCTAssertNotNil(list[0].publishedAt)
+    }
+
+    func testAllReleasesRequestAndCache304() async throws {
+        let dir = try tempDir()
+        let f = StubFetcher(); f.replies = [.init(status: 200, body: try listPayload(), headers: ["ETag": "W/\"l1\""])]
+        let c = client(f, dir: dir)
+        guard case .releases(let first) = await c.allReleases(repo: repo) else { return XCTFail() }
+        XCTAssertEqual(first.count, 4)
+        let req = f.requests[0]
+        XCTAssertEqual(req.url?.absoluteString, "https://api.github.com/repos/exalandru/Quantum-Media-Encoder/releases?per_page=100")
+        XCTAssertEqual(req.value(forHTTPHeaderField: "Accept"), "application/vnd.github+json")
+        XCTAssertEqual(req.value(forHTTPHeaderField: "User-Agent"), "QuantumPortal/9.9.9")
+        XCTAssertNil(req.value(forHTTPHeaderField: "If-None-Match"))
+        // 304 from a new client: answered from the cache file, conditional request sent.
+        let f2 = StubFetcher(); f2.replies = [.init(status: 304, body: Data())]
+        guard case .releases(let again) = await client(f2, dir: dir).allReleases(repo: repo) else { return XCTFail() }
+        XCTAssertEqual(again, first)
+        XCTAssertEqual(f2.requests[0].value(forHTTPHeaderField: "If-None-Match"), "W/\"l1\"")
+        // the latest-release cache of the same repo is a different file
+        XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent("\(repo).json").path))
+    }
+
+    func testAllReleasesErrors() async throws {
+        let dir = try tempDir()
+        let f = StubFetcher(); f.replies = [.init(status: 404, body: Data())]
+        let r1 = await client(f, dir: dir).allReleases(repo: repo)
+        XCTAssertEqual(r1, .releases([]))
+        f.replies = [.init(status: 403, body: Data(), headers: ["X-RateLimit-Reset": "1800000000"])]
+        let r2 = await client(f, dir: dir).allReleases(repo: repo)
+        XCTAssertEqual(r2, .rateLimited(resetAt: Date(timeIntervalSince1970: 1_800_000_000)))
+        f.replies = [.init(status: 500, body: Data())]
+        let r3 = await client(f, dir: dir).allReleases(repo: repo)
+        XCTAssertEqual(r3, .network("HTTP 500"))
+        let r4 = await client(f, dir: dir).allReleases(repo: "../x")
+        XCTAssertEqual(r4, .network("invalid repository name"))
+        // network failure falls back to the cache
+        f.replies = [.init(status: 200, body: try listPayload())]
+        _ = await client(f, dir: dir).allReleases(repo: repo)
+        let down = StubFetcher(); down.error = URLError(.notConnectedToInternet)
+        guard case .releases(let cached) = await client(down, dir: dir).allReleases(repo: repo) else { return XCTFail() }
+        XCTAssertEqual(cached.count, 4)
+    }
 }
 
 final class Clock: @unchecked Sendable {

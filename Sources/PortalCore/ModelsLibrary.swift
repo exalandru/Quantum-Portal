@@ -1,6 +1,27 @@
 import Foundation
 import QuantumStore
 
+/// Model type shown in Models (spec §3.1 `category`). Unknown or absent values are `other`.
+public enum ModelCategory: String, Sendable, Hashable, CaseIterable {
+    case image, video, upscaling, music, language
+    case textEncoder = "text-encoder"
+    case other
+
+    public init(raw: String?) { self = raw.flatMap(ModelCategory.init(rawValue:)) ?? .other }
+
+    public var title: String {
+        switch self {
+        case .image: return "Image generation"
+        case .video: return "Video generation"
+        case .upscaling: return "Upscaling"
+        case .music: return "Music & audio"
+        case .language: return "Language models"
+        case .textEncoder: return "Text encoders"
+        case .other: return "Other"
+        }
+    }
+}
+
 public enum ModelFilter: Sendable, Hashable, CaseIterable {
     case all, published, converted, available
     public var title: String {
@@ -17,6 +38,7 @@ public struct ModelCard: Sendable, Hashable, Identifiable {
     public var id: String { modelId }
     public var entry: CatalogueEntry
     public var modelId: String { entry.modelId }
+    public var category: ModelCategory { ModelCategory(raw: entry.category) }
     public var installedVariants: [Variant]
     /// Distinct blob bytes of the installed variants (nil when not installed).
     public var installedBytes: Int64?
@@ -36,7 +58,7 @@ public struct ModelCard: Sendable, Hashable, Identifiable {
 public enum ModelsLibrary {
     public static func cards(catalogue: Catalogue?, apps: AppsCatalogue, installs: Installs,
                              installed: [InstalledBlobs], installedAppIds: Set<String>,
-                             filter: ModelFilter = .all) -> [ModelCard] {
+                             filter: ModelFilter = .all, category: ModelCategory? = nil) -> [ModelCard] {
         let order: [Variant] = [.q8, .q6, .q4, .native]
         let cards: [ModelCard] = (catalogue?.models ?? []).map { e in
             let mine = installed.filter { $0.modelId == e.modelId }
@@ -59,8 +81,16 @@ public enum ModelsLibrary {
             case .converted: return c.entry.origin == .localConversion
             case .available: return !c.isInstalled
             }
-        }
+        }.filter { category == nil || $0.category == category }
         // Installed first (stable within each group).
         return kept.filter(\.isInstalled) + kept.filter { !$0.isInstalled }
+    }
+
+    /// Categories present in `cards`, in `ModelCategory.allCases` order, with their counts.
+    public static func categoryCounts(_ cards: [ModelCard]) -> [(category: ModelCategory, count: Int)] {
+        ModelCategory.allCases.compactMap { c in
+            let n = cards.filter { $0.category == c }.count
+            return n == 0 ? nil : (c, n)
+        }
     }
 }

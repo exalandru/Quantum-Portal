@@ -23,6 +23,7 @@ app: sync
 	mkdir -p "$(APP)/Contents/MacOS" "$(APP)/Contents/Resources"
 	cp "$$(swift build -c release --show-bin-path)/QuantumPortal" "$(APP)/Contents/MacOS/QuantumPortal"
 	cp -R "$$(swift build -c release --show-bin-path)"/*.bundle "$(APP)/Contents/Resources/"
+	cp assets/icons/icon.icns "$(APP)/Contents/Resources/AppIcon.icns"
 	sed 's/__VERSION__/$(VERSION)/g' Info.plist > "$(APP)/Contents/Info.plist"
 	codesign --force --deep -s - "$(APP)"
 	@echo "Built $(APP) $(VERSION)"

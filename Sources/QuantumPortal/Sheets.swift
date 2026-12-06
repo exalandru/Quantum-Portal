@@ -19,6 +19,9 @@ struct SheetHost: View {
             } else if let quit = portal.quitRequest {
                 scrim
                 QuitSheet(request: quit, onCancel: { portal.quitRequest = nil }, onQuit: { portal.confirmQuit() })
+            } else if let id = portal.changelogAppId {
+                scrim
+                ChangelogSheet(appId: id)
             } else if let move = portal.moveRequest {
                 scrim
                 MoveStoreSheet(request: move, current: portal.blobRoot, onCancel: { portal.moveRequest = nil },
