@@ -16,6 +16,13 @@ struct SheetHost: View {
                              onDecline: { portal.ops.resolveLicense(request.id, accepted: false) },
                              onAccept: { portal.ops.resolveLicense(request.id, accepted: true) })
                     .id(request.id)
+            } else if let move = portal.moveRequest {
+                scrim
+                MoveStoreSheet(request: move, current: portal.blobRoot, onCancel: { portal.moveRequest = nil },
+                               onMove: { portal.confirmMove() })
+            } else if portal.showSettings {
+                scrim
+                SettingsSheet(onClose: { portal.showSettings = false })
             } else if let remove = portal.removeRequest {
                 scrim
                 RemoveSheet(request: remove, onCancel: { portal.removeRequest = nil }, onRemove: { portal.confirmRemove() })
@@ -26,6 +33,7 @@ struct SheetHost: View {
             }
         }
         .animation(nil, value: portal.removeRequest?.id)
+        .animation(nil, value: portal.showSettings)
     }
 
     var scrim: some View { Theme.sheetBackdrop.ignoresSafeArea().contentShape(Rectangle()).onTapGesture {} }

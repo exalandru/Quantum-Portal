@@ -37,6 +37,8 @@ enum PortalMetrics {
     static let bannerPadY: CGFloat = 12
     static let checkbox: CGFloat = 18               // .cbx
     static let checkboxRadius: CGFloat = 5
+    static let settingsLabel: CGFloat = 120         // label column of the Settings / Move Store sheets (no mockup)
+    static let settingsBodyHeight: CGFloat = 540    // scroll area of the Settings sheet (sheet + toolbar + status bar fit 820)
     static let cardColumns = 2                      // .mcards
 
     static func rgb(_ v: UInt32, _ alpha: Double = 1) -> Color {

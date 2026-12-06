@@ -16,9 +16,7 @@ struct PortalWindow: View {
                 switch model.section {
                 case .apps: AppsView()
                 case .models: ModelsView()
-                case .activity:
-                    VStack { QHint("Coming in the next build") }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                case .activity: ActivityView()
                 }
             }
             .overlay(alignment: .top) { SheetHost() }
@@ -39,7 +37,7 @@ struct PortalToolbar: View {
             QSegmented(items: [
                 QSegItem(id: PortalSection.apps, label: "Apps"),
                 QSegItem(id: PortalSection.models, label: "Models"),
-                QSegItem(id: PortalSection.activity, label: "Activity"),
+                QSegItem(id: PortalSection.activity, label: "Activity", count: model.runningCount > 0 ? model.runningCount : nil),
             ], selected: model.section) { model.section = $0 }
             Spacer(minLength: 0)
             if model.offline { QTag("Offline", style: .warn, icon: "wifi.slash") }
@@ -49,7 +47,7 @@ struct PortalToolbar: View {
             }
             .buttonStyle(QButtonStyle())
             .disabled(model.refreshing)
-            QIconButton(symbol: "gearshape", help: "Settings arrive in a later build", enabled: false) {}
+            QIconButton(symbol: "gearshape", help: "Settings") { model.showSettings = true }
         }
         .padding(.horizontal, Theme.s3)
         .padding(.vertical, Theme.s2)

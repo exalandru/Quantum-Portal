@@ -33,6 +33,9 @@ struct ModelsView: View {
             Text("Models").font(Theme.fontBig).foregroundStyle(Theme.text).padding(.trailing, Theme.s1)
             QTag("\(installed) installed \u{00B7} \(all.count - installed) available")
             Spacer(minLength: 0)
+            Button { portal.requestMoveStore() } label: { QButtonLabel(symbol: "externaldrive", title: "Move Store\u{2026}") }
+                .buttonStyle(QButtonStyle()).disabled(portal.moving != nil)
+                .help("Move the model files to another folder or drive")
             QSegmented(items: ModelFilter.allCases.map { QSegItem(id: $0, label: $0.title) }, selected: portal.modelFilter) {
                 portal.modelFilter = $0
             }

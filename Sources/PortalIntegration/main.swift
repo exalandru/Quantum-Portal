@@ -26,7 +26,7 @@ final class Log: BlobTransport, @unchecked Sendable {
 
 final class Box: @unchecked Sendable { var task: Task<Void, Never>?; var cancelled = false }
 
-let root = URL(fileURLWithPath: "$QUANTUM_DEV_DATA/QuantumStore", isDirectory: true)
+let root = StoreHost.resolveRoot()   // QP_STORE_ROOT or the dev store
 let store = ModelStore(layout: StoreLayout(root: root), bundleId: "com.exalandru.portal.integration")
 let apps = try AppsCatalogue.bundled()
 let transport = Log()
@@ -71,6 +71,15 @@ final class Throttle: @unchecked Sendable {
     func pass() -> Bool { lock.lock(); defer { lock.unlock() }; let n = DispatchTime.now().uptimeNanoseconds; if n &- t > 5_000_000_000 { t = n; return true }; return false }
 }
 
+enum PortalIntegrationDisk {
+    static func bytes(_ dirs: [URL]) -> Int64 {
+        var n: Int64 = 0
+        for dir in dirs { if let e = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey]) {
+            for case let u as URL in e { let v = try? u.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]); if v?.isRegularFile == true { n += Int64(v?.fileSize ?? 0) } } } }
+        return n
+    }
+}
+
 let step = CommandLine.arguments.dropFirst().first ?? "status"
 try await store.open()
 log("store \(root.path)  free: \(((try? root.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage).map(gb) ?? "?")")
@@ -79,6 +88,40 @@ switch step {
 case "refresh":
     let c = try await CatalogueClient().refresh(store: store, transport: transport)
     log("catalogue sequence \(c.sequence), \(c.models.count) models")
+
+case "bench":
+    // P3 throughput witness: run with QP_STORE_ROOT=$QUANTUM_DEV_DATA/QuantumStore-bench (fresh store, deleted afterwards).
+    let c = try await CatalogueClient().refresh(store: store, transport: transport)
+    log("catalogue sequence \(c.sequence)")
+    let e = try await entry("seedvr2-3b")
+    let total = e.variants["q4"]?.totalBytes ?? 0
+    let t0 = Date()
+    let o = try await ModelOperations.get(store: store, entry: e, variant: .q4, holders: [AppHolder(app: "com.exalandru.qvu", minRelease: 1)], transport: transport, acceptLicense: accept, progress: progressPrinter())
+    let dt = Date().timeIntervalSince(t0)
+    log("BENCH outcome \(o) bytes \(total) in \(String(format: "%.2f", dt)) s = \(String(format: "%.1f", Double(total) / dt / 1e6)) MB/s")
+
+case "move":
+    // P3 Move Store round trip: blobs → QuantumStore-moved → back to the store root, verify() after each leg.
+    let moved = URL(fileURLWithPath: root.path + "-moved", isDirectory: true)
+    func leg(_ name: String, to target: URL) async throws {
+        let l = store.layout
+        let bytes = PortalIntegrationDisk.bytes([l.blobsDir, l.tmpDir])
+        let check = MoveStoreCheck.assess(bytesToCopy: bytes, targetFree: VolumeInfo.read(at: target.deletingLastPathComponent()).freeBytes, sameLocation: false)
+        log("\(name): to copy \(gb(bytes)); check \(check)")
+        guard check.allowed else { fatalError("refused: \(check.refusal() ?? "")") }
+        let t0 = Date()
+        try await store.relocateBlobs(to: target)
+        let v = try await store.verify()
+        log("\(name): done in \(String(format: "%.2f", Date().timeIntervalSince(t0))) s; blobRoot \(store.layout.blobRoot.path); verify checked=\(v.checkedBlobs) corrupt=\(v.corruptBlobs.count) removedManifests=\(v.removedManifests.count)")
+        log("\(name): blobs now at new root: \(FileManager.default.fileExists(atPath: store.layout.blobsDir.path)); old blobs dir exists: \(FileManager.default.fileExists(atPath: root.appendingPathComponent("blobs").path)); moved dir exists: \(FileManager.default.fileExists(atPath: moved.path))")
+    }
+    try await leg("out", to: moved)
+    try await leg("back", to: root)
+    // The moved directory is empty now; remove it (the store does not delete the folder it was given).
+    let left = (try? FileManager.default.contentsOfDirectory(atPath: moved.path)) ?? []
+    log("moved dir content after return: \(left)")
+    if left.isEmpty { try? FileManager.default.removeItem(at: moved) }
+    log("moved dir exists after cleanup: \(FileManager.default.fileExists(atPath: moved.path))")
 
 case "1":
     let e = try await entry("realesrgan-x4plus")

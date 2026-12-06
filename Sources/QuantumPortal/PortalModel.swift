@@ -13,6 +13,22 @@ struct RemoveRequest: Identifiable {
     var iconAppId: String?
 }
 
+/// A chosen Move Store target waiting for the user's confirmation.
+struct MoveRequest: Identifiable {
+    let id = UUID()
+    var target: URL
+    var bytes: Int64
+    var volume: VolumeInfo
+    var check: MoveStoreCheck
+}
+
+/// The relocation that is running (shown in Activity with an indeterminate spinner).
+struct MoveRun: Equatable {
+    var target: URL
+    var bytes: Int64
+    var began: Date
+}
+
 struct Notice: Identifiable {
     enum Style { case info, warn, down }
     let id = UUID()
@@ -29,6 +45,12 @@ final class PortalModel {
     var removeRequest: RemoveRequest?
     var licenseInfo: LicenseSheetContent?
     var notice: Notice?
+    var showSettings = false
+    var moveRequest: MoveRequest?
+    private(set) var moving: MoveRun?
+    private(set) var activity: ActivityLog
+    private(set) var hasToken = false
+    var tokenError: String?
     private(set) var rows: [AppRow] = []
     private(set) var breakdown = StorageBreakdown()
     private(set) var volume = VolumeInfo(name: nil, freeBytes: nil)
@@ -47,6 +69,9 @@ final class PortalModel {
     let ops: OperationCenter
 
     @ObservationIgnored private let host: StoreHost
+    @ObservationIgnored private let activityURL: URL
+    @ObservationIgnored private let tokenStore = HFTokenStore()
+    @ObservationIgnored private let tokenCache = HFTokenCache()
     @ObservationIgnored private let locator: any AppLocator = WorkspaceAppLocator()
     @ObservationIgnored private var started = false
 
@@ -54,9 +79,180 @@ final class PortalModel {
         let h = StoreHost()
         host = h
         storeRoot = h.root
-        ops = OperationCenter(store: h.store)
+        let cache = tokenCache
+        ops = OperationCenter(store: h.store, transport: URLSessionTransport(bearerToken: { cache.token }))
+        let url = ProcessInfo.processInfo.environment["QP_ACTIVITY_FILE"].map { URL(fileURLWithPath: $0) } ?? ActivityStore.defaultURL()
+        activityURL = url
+        activity = ActivityStore.load(from: url)
         ops.onFinished = { [weak self] in await self?.reload() }
+        ops.onOutcome = { [weak self] outcome in self?.record(outcome) }
     }
+
+    // MARK: Activity
+
+    func record(_ entry: ActivityEntry) {
+        activity.record(entry)
+        try? ActivityStore.save(activity, to: activityURL)
+    }
+
+    func clearActivity(_ id: UUID) {
+        activity.remove(id)
+        try? ActivityStore.save(activity, to: activityURL)
+    }
+
+    private func record(_ o: OperationCenter.Outcome) {
+        let name = o.job.entry.displayName
+        let variant = o.job.key.variant.rawValue
+        let appNames = o.job.holders.compactMap { h in apps?.apps.first { $0.bundleId == h.app }?.displayName }
+        let kind: ActivityEntry.Kind
+        var from: String?
+        var title: String
+        switch o.job.kind {
+        case .get:
+            kind = .get; title = ActivityText.got(model: name, variant: variant, apps: appNames)
+        case .change(let f):
+            kind = .change; from = f.rawValue; title = ActivityText.switched(model: name, from: f.rawValue, to: variant)
+        }
+        var error: String?
+        let result: ActivityEntry.Result
+        switch o.result {
+        case .ok: result = .ok
+        case .cancelled: result = .cancelled; title = "\(name)\(ActivityText.variantLabel(variant)) cancelled"
+        case .failed(let m):
+            result = .failed; error = m
+            title = kind == .get ? "\(name)\(ActivityText.variantLabel(variant)) could not be installed"
+                                 : "\(name) could not be switched from \(from ?? "?") to \(variant)"
+        }
+        record(ActivityEntry(kind: kind, result: result, title: title, error: error, bytes: o.bytes > 0 ? o.bytes : nil,
+                             duration: o.duration, modelId: o.job.entry.modelId, variant: variant, fromVariant: from))
+    }
+
+    /// Retry of a failed history row: submits the same operation again.
+    func retry(_ e: ActivityEntry) {
+        guard e.canRetry, let modelId = e.modelId, let raw = e.variant, let variant = Variant(rawValue: raw),
+              let entry = entry(modelId), let apps else { return }
+        switch e.kind {
+        case .get:
+            let holders = ModelOperations.holders(modelId: modelId, apps: apps, fallbackApp: Bundle.main.bundleIdentifier ?? "com.exalandru.portal")
+            ops.submit(entry: entry, variant: variant, kind: .get, holders: holders)
+        case .change:
+            guard let f = e.fromVariant.flatMap(Variant.init(rawValue:)) else { return }
+            ops.submit(entry: entry, variant: variant, kind: .change(from: f), holders: [])
+        default: return
+        }
+    }
+
+    // MARK: Hugging Face token
+
+    func loadToken() {
+        hasToken = tokenStore.exists()
+        if hasToken { tokenCache.token = tokenStore.read() }
+    }
+
+    func saveToken(_ value: String) {
+        tokenError = nil
+        do {
+            try tokenStore.save(value)
+            tokenCache.token = tokenStore.read()
+            hasToken = tokenStore.exists()
+        } catch { tokenError = "\(error)" }
+    }
+
+    func removeToken() {
+        tokenError = nil
+        do {
+            try tokenStore.remove()
+            tokenCache.token = nil
+            hasToken = false
+        } catch { tokenError = "\(error)" }
+    }
+
+    // MARK: Move Store
+
+    var blobRoot: URL { host.store.layout.blobRoot }
+    var metadataRoot: URL { storeRoot }
+
+    /// Choose a folder, then show the confirmation sheet.
+    func requestMoveStore() {
+        guard moving == nil else { return }
+        if !ops.running.isEmpty {
+            notice = Notice(style: .warn, text: "Wait for the running downloads to finish before moving the store.")
+            return
+        }
+        #if DEBUG
+        if let path = ProcessInfo.processInfo.environment["QP_DEBUG_MOVE_TARGET"], !path.isEmpty {
+            prepareMove(to: URL(fileURLWithPath: path, isDirectory: true)); return
+        }
+        #endif
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Choose"
+        panel.message = "Choose where the model files (blobs) are stored. Metadata stays in \(storeRoot.path)."
+        panel.directoryURL = blobRoot.deletingLastPathComponent()
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        prepareMove(to: url)
+    }
+
+    func prepareMove(to target: URL) {
+        let layout = host.store.layout
+        Task {
+            let bytes = await Task.detached { Self.diskBytes([layout.blobsDir, layout.tmpDir]) }.value
+            let volume = VolumeInfo.read(at: target)
+            let same = target.resolvingSymlinksInPath().standardizedFileURL.path
+                == layout.blobRoot.resolvingSymlinksInPath().standardizedFileURL.path
+            let check = MoveStoreCheck.assess(bytesToCopy: bytes, targetFree: volume.freeBytes, sameLocation: same)
+            moveRequest = MoveRequest(target: target, bytes: bytes, volume: volume, check: check)
+        }
+    }
+
+    nonisolated static func diskBytes(_ dirs: [URL]) -> Int64 {
+        var n: Int64 = 0
+        for dir in dirs {
+            guard let e = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey]) else { continue }
+            for case let u as URL in e {
+                let v = try? u.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+                if v?.isRegularFile == true { n += Int64(v?.fileSize ?? 0) }
+            }
+        }
+        return n
+    }
+
+    func confirmMove() {
+        guard let req = moveRequest, req.check.allowed, moving == nil else { return }
+        moveRequest = nil
+        showSettings = false
+        let run = MoveRun(target: req.target, bytes: req.bytes, began: Date())
+        moving = run
+        Task {
+            do {
+                try await host.store.relocateBlobs(to: req.target)
+                notice = Notice(style: .info, text: "Model files moved to \(req.target.path)")
+                finishMove(run, result: .ok, error: nil)
+            } catch let e as StoreError where e == .busy {
+                let text = MoveStoreCheck.quitMessage(bundleIds: LeaseScan.foreignHolders(layout: host.store.layout))
+                notice = Notice(style: .warn, text: "Could not move the model files. \(text)")
+                finishMove(run, result: .failed, error: text)
+            } catch {
+                let text = OperationCenter.message(error)
+                notice = Notice(style: .down, text: "Could not move the model files: \(text)")
+                finishMove(run, result: .failed, error: text)
+            }
+        }
+    }
+
+    private func finishMove(_ run: MoveRun, result: ActivityEntry.Result, error: String?) {
+        moving = nil
+        record(ActivityEntry(kind: .moveStore, result: result,
+                             title: result == .ok ? ActivityText.moved(to: run.target.path) : "Moving the model files to \(run.target.path) failed",
+                             error: error, bytes: run.bytes, duration: Date().timeIntervalSince(run.began)))
+        Task { await reload() }
+    }
+
+    /// Operations running or queued (Activity segment count).
+    var runningCount: Int { ops.running.count + (moving == nil ? 0 : 1) }
 
     var selectedRow: AppRow? { rows.first { $0.id == selectedAppId } ?? rows.first }
 
@@ -78,6 +274,7 @@ final class PortalModel {
     func start() async {
         guard !started else { return }
         started = true
+        loadToken()
         do { apps = try AppsCatalogue.bundled() } catch { loadError = "apps.json: \(error)" }
         do {
             try await host.open()
@@ -104,6 +301,8 @@ final class PortalModel {
             lastChecked = Date()
         } catch {
             offline = true   // keep the cached catalogue
+            record(ActivityEntry(kind: .catalogueRefresh, result: .failed, title: ActivityText.catalogueFailed,
+                                 error: OperationCenter.message(error)))
         }
         await reload()
     }
@@ -172,10 +371,14 @@ final class PortalModel {
     func confirmRemove() {
         guard let req = removeRequest else { return }
         removeRequest = nil
+        let began = Date()
         Task {
             do {
                 let o = try await ModelOperations.remove(store: host.store, plan: req.plan)
                 await reload()
+                record(ActivityEntry(kind: .remove, result: .ok, title: ActivityText.removed(model: req.displayName),
+                                     bytes: o.gc.removedBlobBytes, duration: Date().timeIntervalSince(began),
+                                     modelId: req.plan.modelId))
                 let freed = Library.formatBytes(o.gc.removedBlobBytes)
                 if o.heldBy.isEmpty {
                     notice = Notice(style: .info, text: "Removed \(req.displayName) · freed \(freed)")
@@ -184,6 +387,9 @@ final class PortalModel {
                 }
             } catch {
                 await reload()
+                record(ActivityEntry(kind: .remove, result: .failed, title: "\(req.displayName) could not be removed",
+                                     error: OperationCenter.message(error), duration: Date().timeIntervalSince(began),
+                                     modelId: req.plan.modelId))
                 notice = Notice(style: .down, text: "Could not remove \(req.displayName): \(OperationCenter.message(error))")
             }
         }
@@ -193,6 +399,20 @@ final class PortalModel {
     /// Debug builds only: `QP_DEBUG_LICENSE=published|converted` shows the license sheet without a real click-through
     /// model (no catalogue model is click-through today). Never compiled into `make app`.
     private func debugPreview() {
+        let env = ProcessInfo.processInfo.environment
+        switch env["QP_DEBUG_VIEW"] {
+        case "activity": section = .activity
+        case "models": section = .models
+        case "settings": showSettings = true
+        case "move": if let p = env["QP_DEBUG_MOVE_TARGET"] { prepareMove(to: URL(fileURLWithPath: p, isDirectory: true)) }
+        default: break
+        }
+        // QP_DEBUG_GET=<modelId>:<variant> starts a real download (screenshots of a running item).
+        if let spec = env["QP_DEBUG_GET"]?.split(separator: ":"), spec.count == 2, let e = entry(String(spec[0])),
+           let v = Variant(rawValue: String(spec[1])), let apps {
+            ops.submit(entry: e, variant: v, kind: .get,
+                       holders: ModelOperations.holders(modelId: e.modelId, apps: apps, fallbackApp: "com.exalandru.portal"))
+        }
         guard let mode = ProcessInfo.processInfo.environment["QP_DEBUG_LICENSE"], let entry = catalogue?.models.first else { return }
         var c = LicenseSheetContent(entry: entry, variant: .q6)
         c.reviewOnly = false

@@ -31,10 +31,21 @@ final class OperationCenter {
         var fraction: Double { total > 0 ? Double(done) / Double(total) : 0 }
     }
 
+    /// What the Activity history records when an operation ends.
+    struct Outcome: Sendable {
+        enum Result: Sendable { case ok, failed(String), cancelled }
+        var job: Job
+        var result: Result
+        var bytes: Int64
+        var duration: Double
+    }
+
     private(set) var states: [ModelKey: State] = [:]
     private(set) var licenseRequests: [LicenseRequest] = []
     /// Called on the main actor after every operation ended (success, failure, cancel).
     @ObservationIgnored var onFinished: (@MainActor () async -> Void)?
+    /// Called on the main actor with the result of every operation that ran (not for declined licenses).
+    @ObservationIgnored var onOutcome: (@MainActor (Outcome) -> Void)?
 
     @ObservationIgnored private let store: ModelStore
     @ObservationIgnored private let transport: any BlobTransport
@@ -54,6 +65,16 @@ final class OperationCenter {
     /// The operation of a model (any variant), if one is queued, running or failed.
     func state(for modelId: String) -> (key: ModelKey, state: State)? {
         states.first { $0.key.modelId == modelId }.map { ($0.key, $0.value) }
+    }
+
+    /// Name of the model of a queued / running / failed operation.
+    func displayName(for key: ModelKey) -> String { jobs[key]?.entry.displayName ?? key.modelId }
+
+    /// Operations that are queued, running or being cancelled, in start order of the keys' names (stable).
+    var running: [(key: ModelKey, state: State)] {
+        states.filter { if case .failed = $0.value.phase { return false }; return true }
+            .map { (key: $0.key, state: $0.value) }
+            .sorted { ($0.key.modelId, $0.key.variant.rawValue) < ($1.key.modelId, $1.key.variant.rawValue) }
     }
 
     func isBusy(_ modelId: String) -> Bool {
@@ -141,6 +162,7 @@ final class OperationCenter {
             return await self.askLicense(prompt, entry: job.entry)
         }
         enum Result { case done, declined, cancelled, failed(String) }
+        let began = Date()
         var result = Result.done
         do {
             switch job.kind {
@@ -155,6 +177,17 @@ final class OperationCenter {
             }
         } catch {
             result = Task.isCancelled || error is CancellationError ? .cancelled : .failed(Self.message(error))
+        }
+        let finalState = states[key]
+        let outcome: Outcome.Result?
+        switch result {
+        case .done: outcome = .ok
+        case .declined: outcome = nil
+        case .cancelled: outcome = .cancelled
+        case .failed(let m): outcome = .failed(m)
+        }
+        if let outcome {
+            onOutcome?(Outcome(job: job, result: outcome, bytes: finalState?.total ?? 0, duration: Date().timeIntervalSince(began)))
         }
         switch result {
         case .failed(let m): states[key] = State(phase: .failed(m), kind: job.kind)
