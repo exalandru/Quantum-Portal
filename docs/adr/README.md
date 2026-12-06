@@ -12,4 +12,9 @@
 | [0008](0008-local-content-filter.md) | License-required content filtering runs locally, per model | Accepted (amended: Show anyway, dev bypass, release gate) |
 | [0009](0009-quantum-suite-hf-organization.md) | Third-party quantized models published by the `quantum-suite` HF organization; in-house models on `exalandru` | Accepted (amends 0003) |
 
-Product intent: [../VISION.md](../VISION.md). Per-model distribution: [../models.md](../models.md). Store format: [../specs/model-store-format.md](../specs/model-store-format.md). License research: [../research/model-licenses.md](../research/model-licenses.md).
+Product intent: [../VISION.md](../VISION.md). Store format: [../specs/model-store-format.md](../specs/model-store-format.md).
+
+These ADRs are suite-wide (store, distribution, apps, Portal) and live here. Publication itself lives in the
+**QuantumPublish** repository (`$QUANTUM_DEV_DATA/Projects/QuantumPublish`): the per-model distribution registry
+(`docs/models.md`), the license audit (`docs/research/model-licenses.md`), the publish tooling and its plans.
+In-house models are developed in their own repositories (Stylus: `$QUANTUM_DEV_DATA/Projects/QuantumStylus`).

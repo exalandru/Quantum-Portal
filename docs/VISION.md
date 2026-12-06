@@ -41,3 +41,14 @@ the cost of changing paths and formats is minimal.
   converters remain only for user-converted models (ADR 0006).
 
 Decisions: see [docs/adr/](adr/README.md).
+
+## Repositories
+
+| Repository | Owns |
+|---|---|
+| `Quantum Portal` (this one) | the Portal app; suite-wide ADRs (`docs/adr/`) and the store format spec (`docs/specs/`) |
+| `QuantumKit` | shared Swift packages: `QuantumStore` (store client, manifest types), `QuantumUI` |
+| `QuantumPublish` | publication to Hugging Face: tooling, per-model recipes, the distribution registry (`docs/models.md`), the license audit (`docs/research/model-licenses.md`), publication plans |
+| `QuantumStylus` | Stylus 4B, the in-house prompt rewriter: data, training, evaluation (published through QuantumPublish) |
+| the apps (QIS, QVU, QIU, QFM, QMC, QME, …) | each app and its engine; they read the shared store through QuantumKit |
+

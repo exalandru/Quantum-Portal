@@ -27,7 +27,7 @@ Accepted; amended 2026-12-05 before any implementation (see Amendment 1).
 
 ## Decision
 - The suite manifest gains `license.contentFilter: "required" | "none"` (spec §2.2). The publish
-  script sets it from `docs/models.md`.
+  script sets it from `QuantumPublish/docs/models.md`.
 - QuantumKit ships a `QuantumSafety` module: an MLX/Core ML port of an open-source image
   classifier (candidate: Falconsai/nsfw_image_detection; final choice after a license + accuracy
   check), distributed through the store like any published model (`variant: native`).
@@ -75,4 +75,4 @@ Invariants (replacing the first one above):
   clean image); a non-flagged model's output never calls it.
 
 ## References
-- `docs/research/model-licenses.md` (verification section, A1, §3); `docs/models.md`.
+- `QuantumPublish/docs/research/model-licenses.md` (verification section, A1, §3); `QuantumPublish/docs/models.md`.

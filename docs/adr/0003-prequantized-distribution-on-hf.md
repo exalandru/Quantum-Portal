@@ -4,7 +4,7 @@
 Accepted for distribution model and variants. Amended by ADR 0006 (models whose license
 forbids our redistribution are converted on the user's Mac) and ADR 0009 (published from the
 `quantum-suite` organization, no longer from the personal account `exalandru`). Access mode per repo follows
-the license audit (`docs/research/model-licenses.md`).
+the license audit (`QuantumPublish/docs/research/model-licenses.md`).
 
 ## Context
 
@@ -94,5 +94,5 @@ Invariants:
 - Repo naming constraints per license (from the audit).
 
 ## References
-- ADR 0002; `docs/research/model-licenses.md` (in progress);
+- ADR 0002; `QuantumPublish/docs/research/model-licenses.md` (in progress);
   `QuantumVideoUpscaler/tools/publish-seedvr2-weights.sh`, `seedvr2_model_card.py`.

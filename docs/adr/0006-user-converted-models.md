@@ -5,7 +5,7 @@ Accepted. Amends ADR 0003 (its invariant "shipping apps contain no converter" no
 for the models listed here).
 
 ## Context
-- License audit (`docs/research/model-licenses.md`, re-read 2026-12-05):
+- License audit (`QuantumPublish/docs/research/model-licenses.md`, re-read 2026-12-05):
   - **MiniMax-H3-Image**: license excludes the EU, UK, Republic of Korea and USA (Art. 5);
     distribution only within the Applicable Territory. We cannot publish derivatives for a
     worldwide audience.
@@ -33,7 +33,7 @@ for the models listed here).
 ## Decision
 - A model is **published** (ADR 0003) when the audit allows redistribution of quantized
   derivatives to app users; otherwise it is **user-converted**. Current user-converted set at
-  decision time: `minimax-h3-image`, `anima`. The live list is `docs/models.md`.
+  decision time: `minimax-h3-image`, `anima`. The live list is `QuantumPublish/docs/models.md`.
 - A user-converted model MAY use **published components** when a component is itself
   redistributable (e.g. MiniMax H3's text encoder = Qwen3-VL-32B, Apache-2.0): the converter
   consumes the published component and converts only the rest.
@@ -68,4 +68,4 @@ Invariants:
 - Catalogue publish script refuses any model whose audit row is not "publish allowed".
 
 ## References
-- `docs/research/model-licenses.md` §1, §2, §4; ADR 0001, 0002, 0003.
+- `QuantumPublish/docs/research/model-licenses.md` §1, §2, §4; ADR 0001, 0002, 0003.
