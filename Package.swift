@@ -23,6 +23,12 @@ let package = Package(
             ],
             resources: [.copy("Resources/img")]
         ),
+        // Real-network acceptance (P2), run by hand: `swift run -c release PortalIntegration <step>`. Not a test target,
+        // so `make test` never touches the network.
+        .executableTarget(
+            name: "PortalIntegration",
+            dependencies: ["PortalCore", .product(name: "QuantumStore", package: "QuantumKit")]
+        ),
         .testTarget(
             name: "PortalCoreTests",
             dependencies: [

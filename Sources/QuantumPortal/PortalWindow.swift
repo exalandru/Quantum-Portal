@@ -9,14 +9,19 @@ struct PortalWindow: View {
         VStack(spacing: 0) {
             PortalToolbar()
             Divider().overlay(Theme.line)
+            if let notice = model.notice {
+                NoticeBar(notice: notice) { model.notice = nil }
+            }
             Group {
                 switch model.section {
                 case .apps: AppsView()
-                case .models, .activity:
+                case .models: ModelsView()
+                case .activity:
                     VStack { QHint("Coming in the next build") }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
+            .overlay(alignment: .top) { SheetHost() }
             StatusBar()
         }
         .background(Theme.bg)

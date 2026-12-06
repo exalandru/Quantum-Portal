@@ -33,7 +33,7 @@ struct AppList: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.s1) {
-                    QHeaderLabel("Quantum Suite").padding(.horizontal, Theme.s2 + 2).padding(.bottom, Theme.s1)
+                    QHeaderLabel("Quantum Suite").padding(.horizontal, PortalMetrics.gap12).padding(.bottom, PortalMetrics.gap8)
                     ForEach(model.rows) { row in
                         AppListRow(row: row, selected: row.id == model.selectedRow?.id)
                             .onTapGesture { model.selectedAppId = row.id }
@@ -54,9 +54,9 @@ struct AppListRow: View {
     let selected: Bool
 
     var body: some View {
-        HStack(spacing: Theme.s2 + 2) {
+        HStack(spacing: PortalMetrics.gap12) {
             AppIconView(appId: row.id, installedURL: model.installedURLs[row.id], size: PortalMetrics.rowIcon)
-            VStack(alignment: .leading, spacing: Theme.s1 / 2) {
+            VStack(alignment: .leading, spacing: PortalMetrics.gap3) {
                 Text(row.entry.displayName).font(Theme.fontSM(.semibold)).foregroundStyle(Theme.text)
                     .lineLimit(1).truncationMode(.tail)
                 Text(subtitle).font(Theme.fontXS()).foregroundStyle(Theme.faint).lineLimit(1)
@@ -65,7 +65,7 @@ struct AppListRow: View {
             if row.updateAvailable != nil { QTag("Update", style: .acc) }
             else if case .notInstalled = row.state { QTag("Get") }
         }
-        .padding(.horizontal, Theme.s2 + 2)
+        .padding(.horizontal, PortalMetrics.gap12)
         .padding(.vertical, Theme.s2)
         .background(RoundedRectangle(cornerRadius: Theme.radiusLg).fill(selected ? Theme.accentTint : .clear))
         .overlay(RoundedRectangle(cornerRadius: Theme.radiusLg).strokeBorder(selected ? Theme.accentLine : .clear, lineWidth: 1))
@@ -86,16 +86,15 @@ struct StoreSummaryCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.s2) {
             QHeaderLabel("Model store")
-            if let s = model.summary {
-                let total = s.usedBytes + (s.freeBytes ?? 0)
-                QProgressBar(fraction: total > 0 ? Double(s.usedBytes) / Double(total) : 0)
+            if model.storeAvailable {
+                StorageBar(breakdown: model.breakdown)
                 HStack {
-                    Text("\(Library.formatBytes(s.usedBytes)) models")
+                    Text("\(Library.formatBytes(model.breakdown.totalBytes)) models")
                     Spacer(minLength: 0)
-                    Text(s.volumeName ?? "Store")
+                    Text(model.volume.name ?? "Store")
                 }
                 HStack {
-                    Text(s.freeBytes.map { "\(Library.formatBytes($0)) free" } ?? "Free space unknown").foregroundStyle(Theme.faint)
+                    Text(model.volume.freeBytes.map { "\(Library.formatBytes($0)) free" } ?? "Free space unknown").foregroundStyle(Theme.faint)
                     Spacer(minLength: 0)
                     Button("Manage") { model.section = .models }
                         .buttonStyle(.plain).foregroundStyle(Theme.accent)
@@ -140,7 +139,7 @@ struct AppDetail: View {
                             .overlay(RoundedRectangle(cornerRadius: Theme.radiusLg).strokeBorder(Theme.lineSoft, lineWidth: 1))
                     } else {
                         VStack(spacing: Theme.s2) {
-                            ForEach(row.models) { ModelRowView(model: $0, appId: row.id).id("\(row.id)/\($0.id)") }
+                            ForEach(row.models) { ModelRowView(model: $0, app: row.entry).id("\(row.id)/\($0.id)") }
                         }
                     }
                 }
@@ -153,8 +152,9 @@ struct AppDetail: View {
         HStack(alignment: .bottom, spacing: Theme.s4) {
             AppIconView(appId: row.id, installedURL: model.installedURLs[row.id], size: PortalMetrics.heroIcon)
                 .shadow(color: Theme.shade, radius: Theme.s2, y: Theme.s1)
-            VStack(alignment: .leading, spacing: Theme.s1 + 2) {
-                Text(row.entry.displayName).font(Theme.fontBig).foregroundStyle(Theme.text)
+            VStack(alignment: .leading, spacing: PortalMetrics.gap8) {
+                Text(row.entry.displayName).font(.system(size: PortalMetrics.heroName, weight: .bold))
+                    .tracking(PortalMetrics.heroNameTracking).foregroundStyle(Theme.text)
                 HStack(spacing: Theme.s1) {
                     if case .installed(let v) = row.state, !v.isEmpty { QTag("v\(v)", mono: true) }
                     QTag(row.id)
@@ -172,7 +172,7 @@ struct AppDetail: View {
         .frame(maxWidth: .infinity)
         .background(
             ZStack {
-                Theme.sunken
+                PortalMetrics.heroBase
                 RadialGradient(colors: [Theme.accent.opacity(0.42), .clear], center: .leading,
                                startRadius: 0, endRadius: PortalMetrics.heroHeight * 1.5)
                 RadialGradient(colors: [Theme.accentLine.opacity(0.35), .clear], center: .topTrailing,
@@ -222,13 +222,14 @@ struct AppDetail: View {
 struct ModelRowView: View {
     @Environment(PortalModel.self) private var portal
     let model: ModelRow
-    let appId: String
+    let app: AppEntry
     @State private var picked: Variant?
 
     private var shown: Variant {
         picked ?? model.installedVariant ?? (model.variants.contains { $0.variant == model.defaultVariant } ? model.defaultVariant : model.variants.first?.variant ?? model.defaultVariant)
     }
     private var quantVariants: [VariantSize] { model.variants.filter { $0.variant != .native } }
+    private var operation: (key: ModelKey, state: OperationCenter.State)? { portal.ops.state(for: model.modelId) }
 
     var body: some View {
         HStack(spacing: Theme.s3) {
@@ -240,9 +241,9 @@ struct ModelRowView: View {
                     ForEach(model.alsoUsedBy, id: \.self) { other in
                         HStack(spacing: Theme.s1) {
                             AppIconView(appId: other, installedURL: portal.installedURLs[other], size: Theme.iconL)
-                            Text("also \(other)").font(Theme.fontXS()).foregroundStyle(Theme.muted)
+                            Text("also \(other.uppercased())").font(Theme.fontXS()).foregroundStyle(Theme.muted)
                         }
-                        .padding(.leading, Theme.s1 / 2).padding(.trailing, Theme.s2 - 1)
+                        .padding(.leading, PortalMetrics.uappLeading).padding(.trailing, PortalMetrics.uappTrailing)
                         .frame(height: Theme.hTag)
                         .background(Capsule().fill(Theme.sunken))
                         .overlay(Capsule().strokeBorder(Theme.lineSoft, lineWidth: 1))
@@ -250,23 +251,28 @@ struct ModelRowView: View {
                 }
             }
             Spacer(minLength: 0)
-            if case .notPublished = model.state {
-                EmptyView()
-            } else if quantVariants.isEmpty {
-                QTag("fixed", mono: true)
+            if let operation {
+                OperationStrip(key: operation.key, state: operation.state,
+                               onCancel: { portal.ops.cancel(operation.key) }, onRetry: { portal.ops.retry(operation.key) })
+                    .frame(width: PortalMetrics.sizeColumn + PortalMetrics.stateColumn + Theme.s3 * 2)
             } else {
-                QSegmented(items: [Variant.q8, .q6, .q4].map { v in
-                    QSegItem(id: v, label: v.rawValue, enabled: quantVariants.contains { $0.variant == v })
-                }, selected: shown) { picked = $0 }
+                if case .notPublished = model.state {
+                    EmptyView()
+                } else if quantVariants.isEmpty {
+                    QTag("fixed", mono: true)
+                } else {
+                    QSegmented(items: [Variant.q8, .q6, .q4].map { v in
+                        QSegItem(id: v, label: v.rawValue, enabled: quantVariants.contains { $0.variant == v })
+                    }, selected: shown) { picked = $0 }
+                }
+                Text(sizeText).font(Theme.monoSM).foregroundStyle(Theme.muted)
+                    .frame(width: PortalMetrics.sizeColumn, alignment: .trailing)
+                stateView.frame(width: PortalMetrics.stateColumn, alignment: .trailing)
             }
-            Text(sizeText).font(Theme.monoSM).foregroundStyle(Theme.muted)
-                .frame(width: PortalMetrics.sizeColumn, alignment: .trailing)
-            stateView.frame(width: PortalMetrics.stateColumn, alignment: .trailing)
         }
         .padding(.horizontal, Theme.s4)
-        .padding(.vertical, Theme.s3)
-        .background(RoundedRectangle(cornerRadius: Theme.radiusLg).fill(Theme.panel))
-        .overlay(RoundedRectangle(cornerRadius: Theme.radiusLg).strokeBorder(Theme.lineSoft, lineWidth: 1))
+        .padding(.vertical, PortalMetrics.rowPadY14)
+        .panelCard()
     }
 
     @ViewBuilder var originTag: some View {
@@ -286,9 +292,39 @@ struct ModelRowView: View {
     @ViewBuilder var stateView: some View {
         switch model.state {
         case .notPublished: QTag("Not published yet", style: .warn)
-        case .installed(let v) where v == shown: QTag("Installed", style: .live, icon: "checkmark")
-        case .installed(let v): QTag("Installed as \(v.rawValue)")
-        case .notInstalled: QTag("Not installed")
+        case .installed(let v) where v == shown:
+            HStack(spacing: Theme.s1) {
+                QTag("Installed", style: .live, icon: "checkmark")
+                rowMenu
+            }
+        case .installed(let v):
+            HStack(spacing: Theme.s1) {
+                Button { portal.switchVariant(modelId: model.modelId, from: v, to: shown) } label: {
+                    QButtonLabel(symbol: "arrow.left.arrow.right", title: "Switch to \(shown.rawValue)")
+                }
+                .buttonStyle(QButtonStyle())
+                rowMenu
+            }
+        case .notInstalled:
+            Button { portal.get(model, variant: shown, for: app) } label: {
+                QButtonLabel(symbol: "arrow.down.to.line", title: model.clickThrough ? "Get\u{2026}" : "Get")
+            }
+            .buttonStyle(QButtonStyle())
         }
+    }
+
+    /// Row menu of an installed model (Remove…, License).
+    var rowMenu: some View {
+        Menu {
+            Button("License\u{2026}") {
+                if let card = portal.allCards.first(where: { $0.modelId == model.modelId }) { portal.showLicense(card) }
+            }
+            Button("Remove\u{2026}", role: .destructive) { portal.requestRemove(modelId: model.modelId) }
+        } label: {
+            Image(systemName: "ellipsis").font(Theme.icon(Theme.iconS))
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden)
+        .frame(width: Theme.hS, height: Theme.hS)
+        .fixedSize()
     }
 }

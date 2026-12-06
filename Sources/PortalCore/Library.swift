@@ -18,6 +18,7 @@ public struct VariantSize: Sendable, Hashable {
     /// Catalogue `totalBytes`, else `estimatedBytes`, else nil.
     public var bytes: Int64?
     public var isEstimate: Bool
+    public init(variant: Variant, bytes: Int64?, isEstimate: Bool) { self.variant = variant; self.bytes = bytes; self.isEstimate = isEstimate }
 }
 
 public struct ModelRow: Sendable, Hashable, Identifiable {
