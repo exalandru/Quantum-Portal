@@ -208,6 +208,12 @@ Each app embeds its requirements (bundle resource `quantum-requirements.json`):
   "models": [ { "modelId": "ltx-2.5", "minRelease": 3, "defaultVariant": "q6", "optional": false } ] }
 ```
 
+Optional presentation fields per model, read only by the in-app Models sheet (QuantumKit):
+`section` (string, the heading the row is listed under, e.g. `"SeedVR2"`), `sectionHint` (one line under that
+heading) and `group` (string: requirements sharing a `group` are shown as one row with that name, e.g. `"Hone 1.0"`
+for `realesr-general-x4v3` + `realesr-general-wdn-x4v3`; a group is installed when all its models are), `role` (one
+line under the row name). Absent = one row per model under a default section (required / optional).
+
 `apps.json` (ADR 0005) copies these requirements for apps that are not installed yet.
 
 ### 3.4 App catalogue — `apps.json` and GitHub releases
@@ -364,6 +370,10 @@ One lease file per process, `leases/<pid>-<bundleId>.json`, written atomically u
 `minRelease`, add its `manifestSha256` to the process lease (§5.1b), and
 return a map *logical path → blob URL*. Loaders open blob URLs; they never receive a directory
 (ADR 0002). The lease is removed on unload or process exit (stale leases = dead pid, ignored).
+Blob URLs carry no file extension and have no sibling files: loaders must open a blob by content
+(e.g. MLX `mlx_load_safetensors` on the path, not mlx-swift's extension-dispatching `loadArrays(url:)`),
+and everything a loader needs besides the bytes (precision, bits, group size) comes from the
+manifest through the app's job, never from a file next to the weights.
 
 ### 5.3 Remove requirement / GC
 
