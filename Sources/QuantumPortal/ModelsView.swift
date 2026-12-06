@@ -126,7 +126,7 @@ struct ModelCardView: View {
                 if card.entry.origin == .upstream { QTag("From publisher, as is") }
                 ForEach(card.listedBy, id: \.self) { id in
                     HStack(spacing: Theme.s1) {
-                        AppIconView(appId: id, installedURL: portal.installedURLs[id], size: Theme.iconL)
+                        AppIconView(appId: id, size: Theme.iconL)
                         Text(id.uppercased()).font(Theme.fontXS()).foregroundStyle(Theme.muted)
                     }
                     .padding(.leading, PortalMetrics.uappLeading).padding(.trailing, PortalMetrics.uappTrailing)

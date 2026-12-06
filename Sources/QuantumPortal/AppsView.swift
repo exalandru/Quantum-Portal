@@ -55,7 +55,7 @@ struct AppListRow: View {
 
     var body: some View {
         HStack(spacing: PortalMetrics.gap12) {
-            AppIconView(appId: row.id, installedURL: model.installedURLs[row.id], size: PortalMetrics.rowIcon)
+            AppIconView(appId: row.id, size: PortalMetrics.rowIcon)
             VStack(alignment: .leading, spacing: PortalMetrics.gap3) {
                 Text(row.entry.displayName).font(Theme.fontSM(.semibold)).foregroundStyle(Theme.text)
                     .lineLimit(1).truncationMode(.tail)
@@ -152,7 +152,7 @@ struct AppDetail: View {
 
     var hero: some View {
         HStack(alignment: .bottom, spacing: Theme.s4) {
-            AppIconView(appId: row.id, installedURL: model.installedURLs[row.id], size: PortalMetrics.heroIcon)
+            AppIconView(appId: row.id, size: PortalMetrics.heroIcon)
                 .shadow(color: Theme.shade, radius: Theme.s2, y: Theme.s1)
             VStack(alignment: .leading, spacing: PortalMetrics.gap8) {
                 Text(row.entry.displayName).font(.system(size: PortalMetrics.heroName, weight: .bold))
@@ -176,9 +176,9 @@ struct AppDetail: View {
         .background(
             ZStack {
                 PortalMetrics.heroBase
-                RadialGradient(colors: [Theme.accent.opacity(0.42), .clear], center: .leading,
+                RadialGradient(colors: [PortalMetrics.appColor(row.id).opacity(0.42), .clear], center: .leading,
                                startRadius: 0, endRadius: PortalMetrics.heroHeight * 1.5)
-                RadialGradient(colors: [Theme.accentLine.opacity(0.35), .clear], center: .topTrailing,
+                RadialGradient(colors: [PortalMetrics.appColor(row.id).opacity(0.14), .clear], center: .topTrailing,
                                startRadius: 0, endRadius: PortalMetrics.heroHeight * 3)
                 LinearGradient(colors: [.clear, Theme.bg], startPoint: .center, endPoint: .bottom)
             }
@@ -295,7 +295,7 @@ struct ModelRowView: View {
                     originTag
                     ForEach(model.alsoUsedBy, id: \.self) { other in
                         HStack(spacing: Theme.s1) {
-                            AppIconView(appId: other, installedURL: portal.installedURLs[other], size: Theme.iconL)
+                            AppIconView(appId: other, size: Theme.iconL)
                             Text("also \(other.uppercased())").font(Theme.fontXS()).foregroundStyle(Theme.muted)
                         }
                         .padding(.leading, PortalMetrics.uappLeading).padding(.trailing, PortalMetrics.uappTrailing)

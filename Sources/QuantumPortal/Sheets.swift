@@ -67,7 +67,7 @@ struct SheetHead<Tags: View>: View {
     var body: some View {
         HStack(spacing: Theme.s3) {
             if let id = iconAppId {
-                AppIconView(appId: id, installedURL: portal.installedURLs[id], size: PortalMetrics.sheetIcon)
+                AppIconView(appId: id, size: PortalMetrics.sheetIcon)
             }
             VStack(alignment: .leading, spacing: Theme.s1) {
                 Text(title).font(Theme.fontLG(.semibold)).foregroundStyle(Theme.text)

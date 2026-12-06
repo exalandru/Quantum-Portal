@@ -54,4 +54,17 @@ enum PortalMetrics {
     static let bannerInfoText = rgb(0xcfe8ff)       // .banner.info
     static let bannerDownText = rgb(0xfecaca)       // .banner.down
     static let primaryHover = rgb(0x7cc6ff)         // .btn.primary:hover
+
+    /// Per-app colour of the suite icons (`qp-icon-colors.html`, variant A); tints the hero glow.
+    static func appColor(_ appId: String) -> Color {
+        switch appId {
+        case "qis": rgb(0x5eb8ff)
+        case "qvu": rgb(0xa78bfa)
+        case "qiu": rgb(0x2dd4bf)
+        case "qfm": rgb(0xf472b6)
+        case "qmc": rgb(0xfbbf24)
+        case "qme": rgb(0xfb923c)
+        default: Theme.accent
+        }
+    }
 }
