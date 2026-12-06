@@ -11,7 +11,10 @@ let package = Package(
         // Pure logic: apps.json, library join, store host, installed-app detection. Unit-tested.
         .target(
             name: "PortalCore",
-            dependencies: [.product(name: "QuantumStore", package: "QuantumKit")],
+            dependencies: [
+                .product(name: "QuantumStore", package: "QuantumKit"),
+                .product(name: "QuantumModels", package: "QuantumKit"),   // model operations, license content, HF token, store accounting
+            ],
             resources: [.copy("Resources/apps.json")]   // copy of releases/apps.json (`make sync`, checked by a test)
         ),
         .executableTarget(
@@ -20,20 +23,21 @@ let package = Package(
                 "PortalCore",
                 .product(name: "QuantumStore", package: "QuantumKit"),
                 .product(name: "QuantumUI", package: "QuantumKit"),
-            ],
-            resources: [.copy("Resources/img")]
+                .product(name: "QuantumModels", package: "QuantumKit"),   // suite app icons live there
+            ]
         ),
         // Real-network acceptance (P2), run by hand: `swift run -c release PortalIntegration <step>`. Not a test target,
         // so `make test` never touches the network.
         .executableTarget(
             name: "PortalIntegration",
-            dependencies: ["PortalCore", .product(name: "QuantumStore", package: "QuantumKit")]
+            dependencies: ["PortalCore", .product(name: "QuantumStore", package: "QuantumKit"), .product(name: "QuantumModels", package: "QuantumKit")]
         ),
         .testTarget(
             name: "PortalCoreTests",
             dependencies: [
                 "PortalCore",
                 .product(name: "QuantumStore", package: "QuantumKit"),
+                .product(name: "QuantumModels", package: "QuantumKit"),
             ],
             exclude: ["Fixtures"]   // real GitHub payloads, read by path in the tests
         ),
