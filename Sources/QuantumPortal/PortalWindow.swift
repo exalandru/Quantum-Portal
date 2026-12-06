@@ -1,0 +1,82 @@
+import SwiftUI
+import PortalCore
+import QuantumUI
+
+struct PortalWindow: View {
+    @Environment(PortalModel.self) private var model
+
+    var body: some View {
+        VStack(spacing: 0) {
+            PortalToolbar()
+            Divider().overlay(Theme.line)
+            Group {
+                switch model.section {
+                case .apps: AppsView()
+                case .models, .activity:
+                    VStack { QHint("Coming in the next build") }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            StatusBar()
+        }
+        .background(Theme.bg)
+    }
+}
+
+struct PortalToolbar: View {
+    @Environment(PortalModel.self) private var model
+
+    var body: some View {
+        HStack(spacing: Theme.s2) {
+            Text("Quantum Portal").font(Theme.fontSM(.semibold)).foregroundStyle(Theme.muted)
+                .padding(.leading, Theme.s5 * 2)
+                .padding(.trailing, Theme.s3)
+            QSegmented(items: [
+                QSegItem(id: PortalSection.apps, label: "Apps"),
+                QSegItem(id: PortalSection.models, label: "Models"),
+                QSegItem(id: PortalSection.activity, label: "Activity"),
+            ], selected: model.section) { model.section = $0 }
+            Spacer(minLength: 0)
+            if model.offline { QTag("Offline", style: .warn, icon: "wifi.slash") }
+            QTag(model.machine, icon: "cpu")
+            Button { Task { await model.refresh() } } label: {
+                QButtonLabel(symbol: "arrow.clockwise", title: "Check for Updates")
+            }
+            .buttonStyle(QButtonStyle())
+            .disabled(model.refreshing)
+            QIconButton(symbol: "gearshape", help: "Settings arrive in a later build", enabled: false) {}
+        }
+        .padding(.horizontal, Theme.s3)
+        .padding(.vertical, Theme.s2)
+        .background(Theme.panel)
+        .background(QWindowDragArea())
+    }
+}
+
+struct StatusBar: View {
+    @Environment(PortalModel.self) private var model
+
+    var body: some View {
+        HStack(spacing: Theme.s3) {
+            Image(systemName: "externaldrive").font(Theme.icon(Theme.iconS))
+            (Text("Store ") + Text(model.storeRoot.path).foregroundStyle(Theme.muted))
+            Spacer(minLength: 0)
+            if let last = model.lastChecked {
+                (Text("Catalogue checked ") + Text(last, style: .relative).foregroundStyle(Theme.muted) + Text(" ago"))
+            } else {
+                Text("Catalogue from cache")
+            }
+            (Text("Portal ") + Text(Self.version).foregroundStyle(Theme.muted))
+        }
+        .font(Theme.fontXS())
+        .foregroundStyle(Theme.faint)
+        .padding(.horizontal, Theme.s3)
+        .padding(.vertical, Theme.s2)
+        .background(Theme.panel)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+    }
+
+    static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+    }
+}

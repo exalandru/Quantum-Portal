@@ -1,0 +1,25 @@
+import AppKit
+import Foundation
+
+/// An app bundle found on this Mac.
+public struct InstalledApp: Sendable, Hashable {
+    public var url: URL
+    public var version: String?
+    public init(url: URL, version: String?) { self.url = url; self.version = version }
+}
+
+public protocol AppLocator: Sendable {
+    func locate(bundleId: String) -> InstalledApp?
+}
+
+/// Production locator: Launch Services (`NSWorkspace`). Prefers a bundle under `/Applications`.
+public struct WorkspaceAppLocator: AppLocator {
+    public init() {}
+
+    public func locate(bundleId: String) -> InstalledApp? {
+        let urls = NSWorkspace.shared.urlsForApplications(withBundleIdentifier: bundleId)
+        guard let url = urls.first(where: { $0.path.hasPrefix("/Applications/") }) ?? urls.first else { return nil }
+        let version = Bundle(url: url)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        return InstalledApp(url: url, version: version)
+    }
+}
