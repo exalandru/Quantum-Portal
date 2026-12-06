@@ -187,6 +187,11 @@ pinned branch head (`main`) and **verified by sequence** (see 3.2).
 
 - `sequence` is strictly increasing. The client stores the highest sequence seen in `store.json`
   and MUST refuse a catalogue with a lower sequence (rollback protection).
+- `category` (optional, additive within `/1`): what the model does, for browsing. Values:
+  `image` (image generation), `video` (video generation), `upscaling` (image and video upscaling and
+  restoration), `music` (music and audio generation), `language` (language models), `text-encoder`
+  (text encoders used by other models). Absent or unknown → the client shows it under "Other"; a client
+  never refuses a catalogue for it. The publish recipe is the source of the value.
 - The catalogue contains **distribution facts only**. Engine capabilities (samplers, sizes,
   steps…) stay in each app, versioned with its engine.
 - A model listed with `origin: local-conversion` carries no manifest; the owning app's
@@ -217,13 +222,18 @@ the suite or changes its model needs, with a Portal release.
   "generatedAt": "2026-12-06T10:00:00Z",
   "apps": [
     { "appId": "qvu", "bundleId": "com.exalandru.qvu", "displayName": "Quantum Video Upscaler",
-      "summary": "Video upscaling and restoration", "githubRepo": "Quantum-Video-Upscaler",
+      "summary": "Low-resolution footage to clean 4K, 6K or 8K.",
+      "description": "SeedVR2 and Hone, tuned shot by shot. …",
+      "website": "https://www.exalandru.com/quantum-video-upscaler", "githubRepo": "Quantum-Video-Upscaler",
       "requirements": [ { "modelId": "seedvr2-3b", "minRelease": 1, "defaultVariant": "q8", "optional": true } ] } ] }
 ```
 
 - `appId`: `[a-z0-9-]+`, unique; `bundleId` unique; `githubRepo`: `[A-Za-z0-9._-]+`, unique, a repository
   of the GitHub owner `exalandru` (the owner is a Portal constant, never data).
 - `requirements`: same objects as `quantum-requirements/1` `models`.
+- `summary` (one line) and `description` (a short paragraph) say what the app does; the copy comes from
+  exalandru.com (`src/content/products.ts`, `line` / `body`). `website` MUST start with
+  `https://www.exalandru.com/`.
 
 **Releases** come from each app's own repository, the same source exalandru.com uses:
 `GET https://api.github.com/repos/exalandru/<githubRepo>/releases/latest` (conditional with `ETag`;
@@ -233,6 +243,8 @@ and `prerelease` (either true → ignored), and picks the asset whose `name` end
 and its `browser_download_url` MUST start with
 `https://github.com/exalandru/<githubRepo>/releases/download/`; otherwise the release is shown as
 "not installable". 404 → the app has no release yet (it can still be detected and opened).
+The full changelog is `GET …/repos/exalandru/<githubRepo>/releases?per_page=100` (drafts skipped,
+pre-releases marked), each release's `body` rendered as GitHub-flavoured Markdown.
 
 Install of a release:
 1. Download the `.dmg` (resumable, into the Portal's staging directory), check `size` and the sha256 digest.
