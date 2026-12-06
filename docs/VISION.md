@@ -16,8 +16,9 @@ the cost of changing paths and formats is minimal.
 ## V1 scope
 
 - **Shared model store**: one store for the whole suite, usable with or without the Portal.
-- **Pre-quantized models**: every model is published by us on Hugging Face (`exalandru`)
-  in q8, q6 and q4. Apps never download original weights and never convert locally,
+- **Pre-quantized models**: every third-party model is published by us on Hugging Face, in the
+  [`quantum-suite`](https://huggingface.co/quantum-suite) organization (ADR 0009), in q8, q6 and q4;
+  models we train ourselves are published under `exalandru`. Apps never download original weights and never convert locally,
   except for models whose license forbids our redistribution (ADR 0006).
 - **Model management UI**: what is installed, by which app it is needed, size per app,
   download / update / remove.

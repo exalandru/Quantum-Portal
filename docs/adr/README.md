@@ -4,11 +4,12 @@
 |---|---|---|
 | [0001](0001-shared-model-store-location.md) | Shared model store lives in the suite App Group container | Accepted (premise to witness) |
 | [0002](0002-content-addressed-store-and-manifest.md) | Content-addressed blob store and one suite manifest format | Accepted |
-| [0003](0003-prequantized-distribution-on-hf.md) | Models distributed pre-quantized (q8/q6/q4) from `exalandru` on HF | Accepted; amended by 0006 |
+| [0003](0003-prequantized-distribution-on-hf.md) | Models distributed pre-quantized (q8/q6/q4) on HF | Accepted; amended by 0006, 0009 |
 | [0004](0004-shared-code-quantumkit.md) | Shared code is a source-level package set (QuantumKit) | Accepted (mechanism, store client); engine extraction Proposed |
 | [0005](0005-app-install-and-update.md) | Apps installed/updated by the Portal from a public release channel | Proposed (needs Developer ID) |
 | [0006](0006-user-converted-models.md) | Restricted-license models keep user-side download + on-device conversion | Accepted (amends 0003) |
 | [0007](0007-shared-design-system-quantumui.md) | Shared SwiftUI design system (`QuantumUI`) in QuantumKit | Accepted (extends 0004) |
 | [0008](0008-local-content-filter.md) | License-required content filtering runs locally, per model | Accepted (amended: Show anyway, dev bypass, release gate) |
+| [0009](0009-quantum-suite-hf-organization.md) | Third-party quantized models published by the `quantum-suite` HF organization; in-house models on `exalandru` | Accepted (amends 0003) |
 
 Product intent: [../VISION.md](../VISION.md). Per-model distribution: [../models.md](../models.md). Store format: [../specs/model-store-format.md](../specs/model-store-format.md). License research: [../research/model-licenses.md](../research/model-licenses.md).

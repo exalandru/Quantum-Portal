@@ -6,7 +6,7 @@ categories; this file is the current list.
 
 Other click-through models: public repo + LICENSE/NOTICE + explicit license block at the top of the model card + in-app acceptance (user decision 2026-12-05).
 
-Distribution: **published** = q8/q6/q4 by `exalandru` (ADR 0003) · **user-converted** = upstream
+Distribution: **published** = q8/q6/q4 by the `quantum-suite` HF organization (ADR 0003, 0009) · **user-converted** = upstream
 download + on-device conversion (ADR 0006) · **upstream** = downloaded as is from its publisher.
 
 | Model | App | Distribution | Acceptance | Content filter | Notes / decision |

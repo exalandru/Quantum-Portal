@@ -1,8 +1,9 @@
-# ADR 0003 — Models are distributed pre-quantized (q8, q6, q4) from the `exalandru` Hugging Face account
+# ADR 0003 — Models are distributed pre-quantized (q8, q6, q4) from Hugging Face
 
 ## Status
 Accepted for distribution model and variants. Amended by ADR 0006 (models whose license
-forbids our redistribution are converted on the user's Mac). Access mode per repo follows
+forbids our redistribution are converted on the user's Mac) and ADR 0009 (published from the
+`quantum-suite` organization, no longer from the personal account `exalandru`). Access mode per repo follows
 the license audit (`docs/research/model-licenses.md`).
 
 ## Context
@@ -47,11 +48,11 @@ are ever downloaded by an app; no local conversion.
   small components kept at bf16 by the recipe.
 
 ### Where
-- One HF model repo per model: `exalandru/<Model>-Quantum-MLX` (naming adjusted per license
+- One HF model repo per model: `quantum-suite/<Model>-Quantum-MLX` (ADR 0009) (naming adjusted per license
   constraints, e.g. a required upstream prefix). Layout:
   `common/` (components shared by all variants), `q8/`, `q6/`, `q4/`, one
   `quantum-model.json` per variant (ADR 0002), `LICENSE`, `NOTICE`, model card.
-- One catalogue repo `exalandru/quantum-catalog` listing, for each model, its variants,
+- One catalogue repo `quantum-suite/quantum-catalog` listing, for each model, its variants,
   latest release and manifest path + sha256. Apps and the Portal read the catalogue; apps
   declare the model-id + minimum release they need.
 - Access mode per repo: public with in-app license acceptance by default; **gated only when

@@ -277,7 +277,7 @@ struct ModelRowView: View {
 
     @ViewBuilder var originTag: some View {
         switch model.origin {
-        case .published: QTag("Published by exalandru")
+        case .published: QTag("Published by Quantum Suite")
         case .localConversion: QTag("Converted on this Mac", style: .warn)
         case .upstream: QTag("From publisher, as is")
         case nil: EmptyView()

@@ -56,7 +56,7 @@ final class ModelOperationsTests: XCTestCase {
         XCTAssertEqual(content.restrictions, ["No commercial use"])
         XCTAssertEqual(content.acceptTitle, "Accept & Download")
         XCTAssertEqual(content.licenseURL?.absoluteString,
-                       "https://huggingface.co/exalandru/Fake-Quantum-MLX/blob/\(testRevision)/LICENSE")
+                       "https://huggingface.co/quantum-suite/Fake-Quantum-MLX/blob/\(testRevision)/LICENSE")
     }
 
     func testConvertedOriginUsesTheConvertWording() async throws {

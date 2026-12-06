@@ -101,7 +101,7 @@ struct LicenseSheet: View {
             SheetHead(iconAppId: iconAppId, title: content.title) {
                 QTag(content.licenseName, style: content.converted ? .down : .warn, icon: "doc.text")
                 if content.converted { QTag("Converted on this Mac", style: .warn) }
-                else if !content.reviewOnly { QTag("Published by exalandru \u{00B7} quantized") }
+                else if !content.reviewOnly { QTag("Published by Quantum Suite \u{00B7} quantized") }
                 QTag(content.variant.rawValue, mono: true)
             }
             do {

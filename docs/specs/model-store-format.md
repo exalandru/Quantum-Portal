@@ -71,7 +71,7 @@ Identifiers:
     "contentFilter": "none"
   },
 
-  "source": { "repo": "exalandru/LTX-2.5-Quantum-MLX", "revision": "<commit sha>" },
+  "source": { "repo": "quantum-suite/LTX-2.5-Quantum-MLX", "revision": "<commit sha>" },
 
   "requires": { "storeClient": 1, "recommendedMemoryGB": 64 },
 
@@ -144,7 +144,7 @@ the bytes a hash pins are exactly the bytes the client interprets.
 
 ## 3. Catalogue — `catalog.json`
 
-Hosted in the HF dataset repo `exalandru/quantum-catalog`, file `catalog.json`, fetched at a
+Hosted in the HF dataset repo `quantum-suite/quantum-catalog` (ADR 0009), file `catalog.json`, fetched at a
 pinned branch head (`main`) and **verified by sequence** (see 3.2).
 
 ### 3.1 Schema
@@ -163,7 +163,7 @@ pinned branch head (`main`) and **verified by sequence** (see 3.2).
                    "acceptance": "click-through", "label": null },
       "release": 3,
       "variants": {
-        "q8": { "manifest": { "repo": "exalandru/LTX-2.5-Quantum-MLX", "revision": "<sha>",
+        "q8": { "manifest": { "repo": "quantum-suite/LTX-2.5-Quantum-MLX", "revision": "<sha>",
                               "path": "q8/quantum-model.json", "sha256": "…", "bytes": 9000 },
                 "totalBytes": 41000000000 },
         "q6": { "…": "…" },
@@ -381,7 +381,7 @@ are written under the lock, exactly as in §5.1 step 4.
 ## 6. Hugging Face repository layout (published models)
 
 ```
-exalandru/<Name>-Quantum-MLX          (name constrained by the license, e.g. "Krea…" prefix)
+quantum-suite/<Name>-Quantum-MLX      (name constrained by the license, e.g. "Krea…" prefix)
 ├── README.md                          model card: upstream, changes made, license summary
 ├── LICENSE                            upstream license text, verbatim
 ├── NOTICE                             required attributions + "modified by" statement

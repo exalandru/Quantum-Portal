@@ -1,4 +1,9 @@
-# Model license audit: Quantum Suite (pre-quantized MLX derivatives on HF `exalandru`)
+# Model license audit: Quantum Suite (pre-quantized MLX derivatives on HF)
+
+> Publishing account: since 2026-12-06 the suite's derivatives are published by the HF organization
+> `quantum-suite`, not `exalandru` (ADR 0009). The audit text below predates the move; where it says
+> "exalandru" as the publisher, read "quantum-suite". Repos it cites by path under `exalandru`
+> (e.g. the superseded `seedvr2-*bit-mlx`) are unchanged.
 
 Question: may we publish q8/q6/q4 MLX derivatives of each model on Hugging Face (`exalandru`) and have free or paid macOS apps download them?
 Not legal advice. Every verdict below cites a page I read; quotes are verbatim.
