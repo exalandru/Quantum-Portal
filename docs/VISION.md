@@ -42,6 +42,34 @@ the cost of changing paths and formats is minimal.
 
 Decisions: see [docs/adr/](adr/README.md).
 
+## Workspace layout
+
+All suite repositories live together under `$QUANTUM_DEV_DATA/Projects/Quantum-Suite/` —
+the Portal, QuantumKit, QuantumPublish, QuantumStylus and every app repository. Suite-wide
+documentation stays in the Portal repository: the ADRs (`docs/adr/`), this vision, the store
+format spec (`docs/specs/`) and the suite-level plans.
+
+## Deferred decisions (recorded 2026-12-06, not yet implemented)
+
+The suite is growing fast, and several apps grew from shared code. Consolidation is the plan;
+these decisions are recorded now and executed later, one at a time.
+
+- **App icons**: the new per-app icon set lives in this repository (Portal commit `be90b3a`:
+  icon colours, redrawn Image Upscaler and Film Maker icons). Each app must integrate its icon.
+- **QVU becomes Quantum Upscaler**: fold QIU's features into it so a single app covers
+  video *and* image upscaling.
+- **QIS becomes Quantum Media Studio**: fold QFM's features into it so a single app covers
+  image *and* video generation. QIS, QVU, QIU and QFM all share substantial engine code;
+  merging them simplifies the suite.
+- **Under study** (no decision yet):
+  - an Image/Text-to-3D-object app, in the style of Tripo;
+  - a TTS / voice-cloning app in the style of Eleven Labs — worth building only if it adds
+    value over what already exists;
+  - **Quantum Stylus Studio**: a small app built around the Stylus model, for working on
+    prompts, saving them and turning them into templates.
+
+Each of these becomes an ADR (or a set of briefs) when its implementation starts.
+
 ## Repositories
 
 | Repository | Owns |

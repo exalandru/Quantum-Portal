@@ -15,6 +15,6 @@
 Product intent: [../VISION.md](../VISION.md). Store format: [../specs/model-store-format.md](../specs/model-store-format.md).
 
 These ADRs are suite-wide (store, distribution, apps, Portal) and live here. Publication itself lives in the
-**QuantumPublish** repository (`$QUANTUM_DEV_DATA/Projects/QuantumPublish`): the per-model distribution registry
+**QuantumPublish** repository (`$QUANTUM_DEV_DATA/Projects/Quantum-Suite/QuantumPublish`): the per-model distribution registry
 (`docs/models.md`), the license audit (`docs/research/model-licenses.md`), the publish tooling and its plans.
-In-house models are developed in their own repositories (Stylus: `$QUANTUM_DEV_DATA/Projects/QuantumStylus`).
+In-house models are developed in their own repositories (Stylus: `$QUANTUM_DEV_DATA/Projects/Quantum-Suite/QuantumStylus`).
