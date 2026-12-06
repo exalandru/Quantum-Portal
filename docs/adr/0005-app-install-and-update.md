@@ -57,6 +57,21 @@ Invariants:
   and whose sha256 matches `apps.json`.**
 - **No app is required to be installed for another app to work, Portal included.**
 
+## Amendment 2026-12-06 — releases from each app repository; interim ad-hoc integrity
+
+Supersedes the `exalandru/quantum-releases` channel above. Observed: QIS, QVU, QME and QMC already publish
+`.dmg` assets in their own public GitHub repositories, GitHub exposes a `sha256` digest per asset, and
+exalandru.com reads the same `releases/latest` endpoint.
+- **Release source**: each app's own repository, `releases/latest` (spec §3.4). `apps.json` keeps only
+  stable facts (ids, repository, model requirements) and ships inside the Portal. No separate repository
+  to maintain. Downgrade refusal replaces the catalogue sequence for app versions.
+- **Interim integrity** until the Developer ID exists: sha256 = GitHub asset digest, bundle id and
+  version = `apps.json` / tag, signature valid (`SecStaticCodeCheckValidity`, ad-hoc accepted). The team
+  requirement is a Portal code constant (`nil` now); setting it ends ad-hoc acceptance. It is never read
+  from data, and the Apple Development certificate's team (a different organisation) is never pinned.
+- Reconsider a generated index (HF dataset or a JSON on exalandru.com, both derived from GitHub releases at
+  build time) only if the GitHub API limit or availability becomes a measured problem.
+
 ## Consequences
 - + One update UI for apps and models, coherent versions across the suite.
 - − Release pipeline per app: build, sign (Developer ID), notarize, staple, upload, update

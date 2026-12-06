@@ -205,12 +205,11 @@ Each app embeds its requirements (bundle resource `quantum-requirements.json`):
 
 `apps.json` (ADR 0005) copies these requirements for apps that are not installed yet.
 
-### 3.4 App catalogue — `apps.json`
+### 3.4 App catalogue — `apps.json` and GitHub releases
 
-Hosted in the public GitHub repository `exalandru/quantum-releases` (ADR 0005), file `apps.json`;
-authored in the Quantum Portal repository (`releases/apps.json`) and bundled in the Portal as the
-offline/dev fallback. Same canonical-JSON and sequence rules as the model catalogue (§2.3, §3.2):
-a lower `sequence` than the last accepted one is refused.
+**`apps.json`** (`quantum-apps/1`) holds only the stable facts of each suite app. It is authored in the
+Quantum Portal repository (`releases/apps.json`) and bundled in the Portal; it changes when an app joins
+the suite or changes its model needs, with a Portal release.
 
 ```json
 { "schema": "quantum-apps/1",
@@ -218,24 +217,36 @@ a lower `sequence` than the last accepted one is refused.
   "generatedAt": "2026-12-06T10:00:00Z",
   "apps": [
     { "appId": "qvu", "bundleId": "com.exalandru.qvu", "displayName": "Quantum Video Upscaler",
-      "summary": "Video upscaling and restoration",
-      "requirements": [ { "modelId": "seedvr2-3b", "minRelease": 1, "defaultVariant": "q8", "optional": true } ],
-      "release": { "version": "1.0.0", "channel": "stable", "minMacOS": "14.0",
-                   "asset": { "url": "https://github.com/exalandru/quantum-releases/releases/download/qvu-1.0.0/Quantum-Video-Upscaler-1.0.0.zip",
-                              "sha256": "…", "bytes": 12345678 },
-                   "notes": "…", "publishedAt": "…" } } ] }
+      "summary": "Video upscaling and restoration", "githubRepo": "Quantum-Video-Upscaler",
+      "requirements": [ { "modelId": "seedvr2-3b", "minRelease": 1, "defaultVariant": "q8", "optional": true } ] } ] }
 ```
 
-- `appId`: `[a-z0-9-]+`, unique; `bundleId` unique.
+- `appId`: `[a-z0-9-]+`, unique; `bundleId` unique; `githubRepo`: `[A-Za-z0-9._-]+`, unique, a repository
+  of the GitHub owner `exalandru` (the owner is a Portal constant, never data).
 - `requirements`: same objects as `quantum-requirements/1` `models`.
-- `release` is `null` while an app has no published build (it can still be detected and opened when
-  installed).
-- `asset.url` must be `https://github.com/exalandru/quantum-releases/releases/download/…`; the Portal
-  refuses any other host. The asset is a zip of the `.app` (`ditto -c -k --keepParent`).
-- Integrity before install: asset sha256 and bytes match; the extracted bundle's `CFBundleIdentifier`
-  and `CFBundleShortVersionString` equal `bundleId` / `version`; its code signature is valid
-  (`SecStaticCodeCheckValidity`). The Team-ID requirement is a Portal code constant, never a field
-  of this file (ADR 0005, Interim).
+
+**Releases** come from each app's own repository, the same source exalandru.com uses:
+`GET https://api.github.com/repos/exalandru/<githubRepo>/releases/latest` (conditional with `ETag`;
+no token). The Portal reads `tag_name` (leading `v` stripped, dotted numeric version required), `draft`
+and `prerelease` (either true → ignored), and picks the asset whose `name` ends in `.dmg`
+(an `arm64` name first if several). The asset MUST carry a GitHub `digest` of the form `sha256:<64 hex>`
+and its `browser_download_url` MUST start with
+`https://github.com/exalandru/<githubRepo>/releases/download/`; otherwise the release is shown as
+"not installable". 404 → the app has no release yet (it can still be detected and opened).
+
+Install of a release:
+1. Download the `.dmg` (resumable, into the Portal's staging directory), check `size` and the sha256 digest.
+2. `hdiutil attach -nobrowse -readonly -noautoopen` to a private mount point; exactly one `.app` at the
+   image root, else refuse.
+3. Its `CFBundleIdentifier` equals `bundleId`, `CFBundleShortVersionString` equals the tag version, and its
+   code signature is valid (`SecStaticCodeCheckValidity`). The Team-ID requirement is a Portal code
+   constant, `nil` until the suite has a Developer ID (ADR 0005, Interim); never a field of any data.
+4. A version lower than the installed one is refused (downgrade protection replaces the sequence rule for
+   app releases).
+5. Copy the bundle to staging on the target volume and detach the image. If the app is running, ask the
+   user to quit it. Replace by renames on the same volume: old bundle → staging backup, new bundle → its
+   path; any failure renames the backup back. The backup goes to the Trash only once the new bundle is in
+   place.
 
 ---
 
