@@ -34,7 +34,8 @@ let package = Package(
             dependencies: [
                 "PortalCore",
                 .product(name: "QuantumStore", package: "QuantumKit"),
-            ]
+            ],
+            exclude: ["Fixtures"]   // real GitHub payloads, read by path in the tests
         ),
     ],
     swiftLanguageModes: [.v6]

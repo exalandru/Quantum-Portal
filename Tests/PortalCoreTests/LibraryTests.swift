@@ -6,8 +6,8 @@ final class LibraryTests: XCTestCase {
     func req(_ id: String, _ v: Variant = .q8) -> AppRequirement {
         AppRequirement(modelId: id, minRelease: 1, defaultVariant: v, optional: true)
     }
-    func app(_ id: String, _ reqs: [AppRequirement], release: AppRelease? = nil) -> AppEntry {
-        AppEntry(appId: id, bundleId: "com.exalandru.\(id)", displayName: id.uppercased(), summary: "", requirements: reqs, release: release)
+    func app(_ id: String, _ reqs: [AppRequirement]) -> AppEntry {
+        AppEntry(appId: id, bundleId: "com.exalandru.\(id)", displayName: id.uppercased(), summary: "", githubRepo: "Repo-\(id)", requirements: reqs)
     }
     func variant(_ bytes: Int64?, estimated: Int64? = nil) -> CatalogueVariant {
         CatalogueVariant(manifest: nil, totalBytes: bytes, estimatedBytes: estimated)
@@ -21,19 +21,18 @@ final class LibraryTests: XCTestCase {
         InstalledModel(modelId: id, variant: v, release: 1, manifestSha256: String(repeating: "0", count: 64),
                        origin: .published, installedAt: "2026-12-06T10:00:00Z")
     }
-    func release(_ version: String) -> AppRelease {
-        AppRelease(version: version, channel: "stable", minMacOS: "14.0",
-                   asset: AppAsset(url: "https://github.com/exalandru/quantum-releases/releases/download/x/x.zip",
-                                   sha256: String(repeating: "b", count: 64), bytes: 1))
+    func release(_ version: String) -> ReleaseLookup {
+        .release(AppRelease(version: version, tag: "v\(version)", dmgURL: URL(string: "https://github.com/exalandru/x/releases/download/v\(version)/x.dmg")!,
+                            dmgName: "x.dmg", size: 1, sha256: String(repeating: "b", count: 64)))
     }
 
     func testNewerReleaseMeansUpdateAvailable() {
         let apps = AppsCatalogue(sequence: 1, generatedAt: "t", apps: [
-            app("a", [], release: release("1.10.0")), app("b", [], release: release("1.0.0")),
-            app("c", [], release: release("2.0.0")),
+            app("a", []), app("b", []), app("c", []),
         ])
         let rows = Library.rows(apps: apps, catalogue: nil, installs: Installs(requirements: [], installed: []),
-                                installedVersions: ["com.exalandru.a": "1.9.0", "com.exalandru.b": "1.0"])
+                                installedVersions: ["com.exalandru.a": "1.9.0", "com.exalandru.b": "1.0"],
+                                releases: ["a": release("1.10.0"), "b": release("1.0.0"), "c": release("2.0.0")])
         XCTAssertEqual(rows[0].state, .installed(version: "1.9.0"))
         XCTAssertEqual(rows[0].updateAvailable, "1.10.0")
         XCTAssertNil(rows[1].updateAvailable)          // 1.0 == 1.0.0

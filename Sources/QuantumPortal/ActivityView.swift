@@ -9,18 +9,20 @@ struct ActivityView: View {
 
     var body: some View {
         let running = portal.ops.running
+        let appRunning = portal.appOps.running
         let history = portal.activity.entries
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.s4) {
                 HStack(spacing: Theme.s2) {
                     Text("Activity").font(Theme.fontBig).foregroundStyle(Theme.text).padding(.trailing, Theme.s1)
-                    QTag("\(running.count + (portal.moving == nil ? 0 : 1)) running \u{00B7} \(history.count) in history")
+                    QTag("\(running.count + appRunning.count + (portal.moving == nil ? 0 : 1)) running \u{00B7} \(history.count) in history")
                     Spacer(minLength: 0)
                 }
-                if !running.isEmpty || portal.moving != nil {
+                if !running.isEmpty || !appRunning.isEmpty || portal.moving != nil {
                     VStack(alignment: .leading, spacing: Theme.s2) {
                         QHeaderLabel("Running")
                         if let run = portal.moving { MoveRunRow(run: run) }
+                        ForEach(appRunning, id: \.appId) { item in AppRunningRow(appId: item.appId, state: item.state) }
                         ForEach(running, id: \.key) { item in RunningRow(key: item.key, state: item.state) }
                     }
                 }
@@ -100,6 +102,27 @@ private struct RunningRow: View {
         if state.phase == .cancelling { return "Cancelling\u{2026}" }
         if state.total == 0 { return "Starting\u{2026}" }
         return "\(Library.formatBytes(state.done)) of \(Library.formatBytes(state.total))"
+    }
+}
+
+private struct AppRunningRow: View {
+    @Environment(PortalModel.self) private var portal
+    let appId: String
+    let state: AppInstallCenter.State
+
+    var body: some View {
+        RowCard {
+            ActivityIcon(symbol: "arrow.down.to.line", color: Theme.accent)
+            VStack(alignment: .leading, spacing: Theme.s1) {
+                Text("\(state.isUpdate ? "Updating" : "Installing") \(portal.appOps.displayName(appId)) to \(state.version)")
+                    .font(Theme.fontMD(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
+                HStack(spacing: Theme.s2) {
+                    QProgressBar(fraction: state.fraction)
+                    QIconButton(symbol: "xmark", kind: .row, help: "Cancel", enabled: state.phase != .cancelling) { portal.appOps.cancel(appId) }
+                }
+                Text(AppInstallCenter.caption(state)).font(Theme.mono).foregroundStyle(Theme.muted)
+            }
+        }
     }
 }
 

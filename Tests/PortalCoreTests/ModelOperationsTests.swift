@@ -4,9 +4,9 @@ import QuantumStore
 
 final class ModelOperationsTests: XCTestCase {
     let apps = AppsCatalogue(sequence: 1, generatedAt: "t", apps: [
-        AppEntry(appId: "qa", bundleId: "com.exalandru.qa", displayName: "Quantum A", summary: "",
+        AppEntry(appId: "qa", bundleId: "com.exalandru.qa", displayName: "Quantum A", summary: "", githubRepo: "Repo",
                  requirements: [AppRequirement(modelId: "fm", minRelease: 1, defaultVariant: .q6, optional: true)]),
-        AppEntry(appId: "qb", bundleId: "com.exalandru.qb", displayName: "Quantum B", summary: "",
+        AppEntry(appId: "qb", bundleId: "com.exalandru.qb", displayName: "Quantum B", summary: "", githubRepo: "Repo",
                  requirements: [AppRequirement(modelId: "fm", minRelease: 1, defaultVariant: .q6, optional: true)]),
     ])
 

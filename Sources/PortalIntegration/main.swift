@@ -1,6 +1,7 @@
 // Real-network acceptance of P2 against $QUANTUM_DEV_DATA/QuantumStore. Usage: PortalIntegration <1|2|3|4|status>
 // 1 realesrgan-x4plus for qis (+ qvu)   2 seedvr2-3b q4 for qvu, cancel at ~30 %, Get again (resume)
 // 3 verify(), switch seedvr2-3b q4 → q6   4 remove seedvr2-3b
+import AppKit
 import Foundation
 import PortalCore
 import QuantumStore
@@ -210,6 +211,133 @@ case "4":
     log("sheet figure == freed: \(plan.bytesFreed == o.gc.removedBlobBytes)")
     let usedAfter = try await installedBytes().total
     log("installed bytes \(gb(usedBefore)) → \(gb(usedAfter)); disk \(gb(diskBefore)) → \(gb(diskBytes()))")
+
+case "releases":
+    // Release status of all six apps as the Portal sees them (real GitHub, fresh temp cache).
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("p4-rel-\(UUID().uuidString)")
+    let client = ReleaseClient(cacheDir: tmp, userAgent: "integration")
+    for app in apps.apps {
+        let r = await client.latest(repo: app.githubRepo, force: true)
+        let installed = WorkspaceAppLocator().locate(bundleId: app.bundleId)?.version ?? "-"
+        switch r {
+        case .release(let rel): log("\(app.appId): release \(rel.version) tag \(rel.tag) \(rel.dmgName) \(rel.size) B sha256 \(rel.sha256.prefix(12))… installed \(installed)")
+        default: log("\(app.appId): \(r) installed \(installed)")
+        }
+    }
+    // second round: the conditional request must come back 304 (cache) with the same answer
+    let again = await client.latest(repo: apps.apps[0].githubRepo, force: true)
+    log("second explicit check of \(apps.apps[0].appId): \(again.release?.version ?? "\(again)")")
+    try? FileManager.default.removeItem(at: tmp)
+
+case "dmg":
+    // Real-dmg install into a temp target: build a tiny ad-hoc signed app, hdiutil create, install over an older one.
+    func sh(_ launch: String, _ args: [String], cwd: URL? = nil) throws -> String {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: launch); p.arguments = args; p.currentDirectoryURL = cwd
+        let o = Pipe(); p.standardOutput = o; p.standardError = o
+        try p.run(); let d = o.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+        let t = String(data: d, encoding: .utf8) ?? ""
+        guard p.terminationStatus == 0 else { fatalError("\(launch) \(args) failed: \(t)") }
+        return t
+    }
+    struct LocalDownloader: DMGDownloading {
+        let source: URL
+        func download(_ url: URL, to part: URL, expectedSize: Int64, progress: @Sendable (Int64, Int64) -> Void) async throws {
+            try? FileManager.default.removeItem(at: part)
+            try FileManager.default.copyItem(at: source, to: part)
+            progress(expectedSize, expectedSize)
+        }
+    }
+    let work = FileManager.default.temporaryDirectory.appendingPathComponent("p4-dmg-\(UUID().uuidString)", isDirectory: true)
+    let fm = FileManager.default
+    try fm.createDirectory(at: work, withIntermediateDirectories: true)
+    func makeApp(at dir: URL, version: String, payload: String) throws -> URL {
+        let app = dir.appendingPathComponent("Tiny App.app")
+        try fm.createDirectory(at: app.appendingPathComponent("Contents/MacOS"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: app.appendingPathComponent("Contents/Resources"), withIntermediateDirectories: true)
+        let c = dir.appendingPathComponent("t.c"); try "int main(void){return 0;}\n".write(to: c, atomically: true, encoding: .utf8)
+        _ = try sh("/usr/bin/cc", ["-o", app.appendingPathComponent("Contents/MacOS/Tiny").path, c.path])
+        try fm.removeItem(at: c)
+        try payload.write(to: app.appendingPathComponent("Contents/Resources/payload.txt"), atomically: true, encoding: .utf8)
+        let plist = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>com.exalandru.tiny</string><key>CFBundleExecutable</key><string>Tiny</string><key>CFBundleName</key><string>Tiny App</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>\(version)</string><key>CFBundleVersion</key><string>\(version)</string></dict></plist>"
+        try plist.write(to: app.appendingPathComponent("Contents/Info.plist"), atomically: true, encoding: .utf8)
+        _ = try sh("/usr/bin/codesign", ["--force", "-s", "-", app.path])
+        return app
+    }
+    func makeDMG(version: String, payload: String, name: String, breakSignature: Bool = false) throws -> URL {
+        let src = work.appendingPathComponent("src-\(name)", isDirectory: true)
+        try fm.createDirectory(at: src, withIntermediateDirectories: true)
+        let app = try makeApp(at: src, version: version, payload: payload)
+        if breakSignature { try "tampered after signing".write(to: app.appendingPathComponent("Contents/Resources/payload.txt"), atomically: true, encoding: .utf8) }
+        try fm.createSymbolicLink(at: src.appendingPathComponent("Applications"), withDestinationURL: URL(fileURLWithPath: "/Applications"))
+        let dmg = work.appendingPathComponent("\(name).dmg")
+        _ = try sh("/usr/bin/hdiutil", ["create", "-quiet", "-volname", "Tiny \(version)", "-srcfolder", src.path, "-format", "UDZO", dmg.path])
+        return dmg
+    }
+    let fakeApp = AppEntry(appId: "tiny", bundleId: "com.exalandru.tiny", displayName: "Tiny App", summary: "", githubRepo: "Tiny", requirements: [])
+    func release(for dmg: URL, version: String) throws -> AppRelease {
+        let size = (try fm.attributesOfItem(atPath: dmg.path)[.size] as! NSNumber).int64Value
+        return AppRelease(version: version, tag: "v\(version)", dmgURL: URL(string: "https://github.com/exalandru/Tiny/releases/download/v\(version)/\(dmg.lastPathComponent)")!,
+                          dmgName: dmg.lastPathComponent, size: size, sha256: try AppInstaller.sha256(of: dmg))
+    }
+    // installed old version 0.9.0
+    let applications = work.appendingPathComponent("Applications", isDirectory: true)
+    try fm.createDirectory(at: applications, withIntermediateDirectories: true)
+    let oldSrc = work.appendingPathComponent("old", isDirectory: true); try fm.createDirectory(at: oldSrc, withIntermediateDirectories: true)
+    let oldApp = try makeApp(at: oldSrc, version: "0.9.0", payload: "old payload")
+    let target = applications.appendingPathComponent("Tiny App.app")
+    try fm.moveItem(at: oldApp, to: target)
+    let staging = work.appendingPathComponent("staging", isDirectory: true)
+    func installer(_ dmg: URL) -> AppInstaller { AppInstaller(downloader: LocalDownloader(source: dmg), stagingRoot: staging) }
+
+    let good = try makeDMG(version: "1.0.0", payload: "new payload", name: "good")
+    let rel = try release(for: good, version: "1.0.0")
+    log("built \(good.lastPathComponent) \(rel.size) B sha256 \(rel.sha256.prefix(16))…; installed 0.9.0 at \(target.path)")
+    let result = try await installer(good).install(app: fakeApp, release: rel, target: .replace(target))
+    let info = SecurityBundleInspector().info(of: target)
+    let payload = try String(contentsOf: target.appendingPathComponent("Contents/Resources/payload.txt"), encoding: .utf8)
+    log("INSTALL ok: version \(info.version ?? "?") payload '\(payload)' trashed=\(result.oldBundleTrashed) old at \(result.oldBundle?.path ?? "-")")
+    try SecurityBundleInspector().verifySignature(of: target, teamID: nil)
+    log("signature of installed bundle valid; codesign --verify: \(try sh("/usr/bin/codesign", ["--verify", "--strict", "--verbose=2", target.path]).replacingOccurrences(of: "\n", with: " | "))")
+    if let old = result.oldBundle, result.oldBundleTrashed {
+        let oldPayload = try? String(contentsOf: old.appendingPathComponent("Contents/Resources/payload.txt"), encoding: .utf8)
+        let oldVersion = SecurityBundleInspector().info(of: old).version
+        log("backup in Trash: \(old.path) version \(oldVersion ?? "?") payload '\(oldPayload ?? "unreadable")'")
+        try? fm.removeItem(at: old)   // test leftover only (our own temp app)
+    }
+    log("mounts left: \(try sh("/sbin/mount", []).split(separator: "\n").filter { $0.contains("p4-dmg-") }.count)")
+
+    // tamper one byte of the image: refused (digest), target untouched
+    var bytes = try Data(contentsOf: good)
+    bytes[bytes.count / 2] ^= 0x01
+    let tampered = work.appendingPathComponent("tampered.dmg"); try bytes.write(to: tampered)
+    do { _ = try await installer(tampered).install(app: fakeApp, release: rel, target: .replace(target)); log("TAMPER: INSTALLED (BUG)") }
+    catch { log("TAMPER one byte → refused: \(error)") }
+    log("target still version \(SecurityBundleInspector().info(of: target).version ?? "?")")
+
+    // image with a valid digest but a broken signature: refused (signature)
+    let broken = try makeDMG(version: "1.1.0", payload: "x", name: "broken", breakSignature: true)
+    let brel = try release(for: broken, version: "1.1.0")
+    do { _ = try await installer(broken).install(app: fakeApp, release: brel, target: .replace(target)); log("BROKEN SIGNATURE: INSTALLED (BUG)") }
+    catch { log("BROKEN SIGNATURE (digest ok) → refused: \(error)") }
+    log("target still version \(SecurityBundleInspector().info(of: target).version ?? "?"); staging left: \((try? fm.contentsOfDirectory(atPath: staging.path)) ?? [])")
+    log("applications dir: \(try fm.contentsOfDirectory(atPath: applications.path))")
+    try? fm.removeItem(at: work)
+
+case "qmc":
+    // Real update of Quantum Music Composer in /Applications through the PortalCore path.
+    let qmc = apps.apps.first { $0.appId == "qmc" }!
+    if !NSRunningApplication.runningApplications(withBundleIdentifier: qmc.bundleId).isEmpty { log("STOP: Quantum Music Composer is running"); exit(2) }
+    guard let have = WorkspaceAppLocator().locate(bundleId: qmc.bundleId) else { log("STOP: QMC not installed"); exit(2) }
+    log("installed: \(have.url.path) version \(have.version ?? "?")")
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("p4-rel-\(UUID().uuidString)")
+    guard case .release(let rel) = await ReleaseClient(cacheDir: tmp, userAgent: "integration").latest(repo: qmc.githubRepo, force: true) else { log("STOP: no installable release"); exit(2) }
+    log("release \(rel.version) \(rel.dmgName) \(rel.size) B sha256 \(rel.sha256)")
+    let t0 = Date()
+    let result = try await AppInstaller(downloader: URLSessionDMGDownloader()).install(app: qmc, release: rel, target: .replace(have.url)) { p in
+        if p.stage != .downloading { log("stage \(p.stage)") }
+    }
+    log("DONE in \(String(format: "%.1f", Date().timeIntervalSince(t0))) s: installed \(result.installedURL.path) version \(result.version); old bundle trashed=\(result.oldBundleTrashed) at \(result.oldBundle?.path ?? "-")")
+    try? FileManager.default.removeItem(at: tmp)
 
 default:
     let b = try await installedBytes()

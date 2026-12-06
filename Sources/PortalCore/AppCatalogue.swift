@@ -19,36 +19,15 @@ public struct AppEntry: Codable, Sendable, Hashable {
     public var bundleId: String
     public var displayName: String
     public var summary: String
+    /// Repository of the GitHub owner `AppsCatalogue.githubOwner` that publishes the app's releases.
+    public var githubRepo: String
     public var requirements: [AppRequirement]
-    public var release: AppRelease?
 
     public init(appId: String, bundleId: String, displayName: String, summary: String,
-                requirements: [AppRequirement], release: AppRelease? = nil) {
+                githubRepo: String, requirements: [AppRequirement]) {
         self.appId = appId; self.bundleId = bundleId; self.displayName = displayName
-        self.summary = summary; self.requirements = requirements; self.release = release
+        self.summary = summary; self.githubRepo = githubRepo; self.requirements = requirements
     }
-}
-
-public struct AppRelease: Codable, Sendable, Hashable {
-    public var version: String
-    public var channel: String
-    public var minMacOS: String
-    public var asset: AppAsset
-    public var notes: String?
-    public var publishedAt: String?
-
-    public init(version: String, channel: String, minMacOS: String, asset: AppAsset,
-                notes: String? = nil, publishedAt: String? = nil) {
-        self.version = version; self.channel = channel; self.minMacOS = minMacOS
-        self.asset = asset; self.notes = notes; self.publishedAt = publishedAt
-    }
-}
-
-public struct AppAsset: Codable, Sendable, Hashable {
-    public var url: String
-    public var sha256: String
-    public var bytes: Int64
-    public init(url: String, sha256: String, bytes: Int64) { self.url = url; self.sha256 = sha256; self.bytes = bytes }
 }
 
 public enum AppsError: Error, Equatable, Sendable {
@@ -61,13 +40,17 @@ public enum AppsError: Error, Equatable, Sendable {
     case duplicateBundleId(String)
     case invalidBundleId(appId: String)
     case invalidRequirement(appId: String, detail: String)
-    case invalidRelease(appId: String, detail: String)
-    case assetHostNotAllowed(appId: String, url: String)
+    case invalidGithubRepo(appId: String, repo: String)
+    case duplicateGithubRepo(String)
     case missingResource(String)
 }
 
 extension AppsCatalogue {
-    public static let assetURLPrefix = "https://github.com/exalandru/quantum-releases/releases/download/"
+    /// The GitHub owner of every app repository: a Portal constant, never data (spec §3.4).
+    public static let githubOwner = "exalandru"
+    /// Team ID the apps must be signed with. `nil` until the suite has a Developer ID (ADR 0005, interim):
+    /// then ad-hoc signatures are accepted. A constant, never read from data.
+    public static let requiredTeamID: String? = nil
 
     /// Decodes fetched or bundled bytes: the bytes must be canonical JSON (spec §2.3), the schema known,
     /// every rule of §3.4 satisfied.
@@ -94,13 +77,17 @@ extension AppsCatalogue {
     public func validate() throws {
         guard schema == Self.schemaIdentifier else { throw AppsError.unsupportedSchema(schema) }
         guard sequence >= 1 else { throw AppsError.invalidSequence(sequence) }
-        var appIds = Set<String>(), bundleIds = Set<String>()
+        var appIds = Set<String>(), bundleIds = Set<String>(), repos = Set<String>()
         for app in apps {
             guard Self.isValidAppId(app.appId) else { throw AppsError.invalidAppId(app.appId) }
             guard appIds.insert(app.appId).inserted else { throw AppsError.duplicateAppId(app.appId) }
             guard !app.bundleId.isEmpty, bundleIds.insert(app.bundleId).inserted else {
                 throw AppsError.duplicateBundleId(app.bundleId)
             }
+            guard Self.isValidRepo(app.githubRepo) else {
+                throw AppsError.invalidGithubRepo(appId: app.appId, repo: app.githubRepo)
+            }
+            guard repos.insert(app.githubRepo).inserted else { throw AppsError.duplicateGithubRepo(app.githubRepo) }
             var models = Set<String>()
             for r in app.requirements {
                 guard Self.isValidModelId(r.modelId) else {
@@ -113,27 +100,13 @@ extension AppsCatalogue {
                     throw AppsError.invalidRequirement(appId: app.appId, detail: "minRelease \(r.minRelease)")
                 }
             }
-            if let release = app.release { try Self.validate(release, appId: app.appId) }
         }
     }
 
-    private static func validate(_ release: AppRelease, appId: String) throws {
-        guard DottedVersion(release.version) != nil else {
-            throw AppsError.invalidRelease(appId: appId, detail: "version \(release.version)")
-        }
-        guard DottedVersion(release.minMacOS) != nil else {
-            throw AppsError.invalidRelease(appId: appId, detail: "minMacOS \(release.minMacOS)")
-        }
-        let a = release.asset
-        guard a.url.hasPrefix(assetURLPrefix), let comps = URLComponents(string: a.url),
-              comps.scheme == "https", comps.host == "github.com", comps.user == nil, comps.password == nil,
-              comps.port == nil, comps.query == nil, comps.fragment == nil,
-              !a.url.contains("/../"), a.url.count > assetURLPrefix.count
-        else { throw AppsError.assetHostNotAllowed(appId: appId, url: a.url) }
-        guard a.sha256.utf8.count == 64,
-              a.sha256.utf8.allSatisfy({ ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x61 && $0 <= 0x66) })
-        else { throw AppsError.invalidRelease(appId: appId, detail: "sha256") }
-        guard a.bytes > 0 else { throw AppsError.invalidRelease(appId: appId, detail: "bytes") }
+    /// `[A-Za-z0-9._-]+`, not `.` or `..`, checked on bytes.
+    static func isValidRepo(_ s: String) -> Bool {
+        guard !s.isEmpty, s != ".", s != ".." else { return false }
+        return s.utf8.allSatisfy { ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x41 && $0 <= 0x5A) || ($0 >= 0x61 && $0 <= 0x7A) || $0 == 0x2D || $0 == 0x2E || $0 == 0x5F }
     }
 
     /// `[a-z0-9-]+`, checked on bytes.

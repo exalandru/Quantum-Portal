@@ -47,6 +47,9 @@ public struct AppRow: Sendable, Hashable, Identifiable {
     public var state: AppState
     /// The release version when it is newer than the installed one.
     public var updateAvailable: String?
+    /// What the Portal knows about the app's latest GitHub release (nil: not asked yet).
+    public var lookup: ReleaseLookup?
+    public var release: AppRelease? { lookup?.release }
     public var models: [ModelRow]
     /// Sum of the installed variants of the app's requirements; when none is installed, the sum of the
     /// default variants and `modelBytesAreDefaults == true`. nil when a counted size is unknown.
@@ -57,7 +60,7 @@ public struct AppRow: Sendable, Hashable, Identifiable {
 /// Pure join of apps.json × catalogue × installs.json × detected bundles.
 public enum Library {
     public static func rows(apps: AppsCatalogue, catalogue: Catalogue?, installs: Installs,
-                            installedVersions: [String: String?]) -> [AppRow] {
+                            installedVersions: [String: String?], releases: [String: ReleaseLookup] = [:]) -> [AppRow] {
         let entries = Dictionary(uniqueKeysWithValues: (catalogue?.models ?? []).map { ($0.modelId, $0) })
         return apps.apps.map { app in
             let models = app.requirements.map { r in
@@ -67,7 +70,7 @@ public enum Library {
             var update: String?
             if let found = installedVersions[app.bundleId] {
                 state = .installed(version: found ?? "")
-                if let found, let release = app.release, let have = DottedVersion(found),
+                if let found, let release = releases[app.appId]?.release, let have = DottedVersion(found),
                    let want = DottedVersion(release.version), want > have { update = release.version }
             } else {
                 state = .notInstalled
@@ -81,7 +84,7 @@ public enum Library {
                 guard let b = row.size(of: variant), let t = total else { total = nil; break }
                 total = t + b
             }
-            return AppRow(entry: app, state: state, updateAvailable: update, models: models,
+            return AppRow(entry: app, state: state, updateAvailable: update, lookup: releases[app.appId], models: models,
                           modelBytes: total, modelBytesAreDefaults: installed.isEmpty && !models.isEmpty)
         }
     }

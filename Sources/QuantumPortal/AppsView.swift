@@ -63,7 +63,7 @@ struct AppListRow: View {
             }
             Spacer(minLength: 0)
             if row.updateAvailable != nil { QTag("Update", style: .acc) }
-            else if case .notInstalled = row.state { QTag("Get") }
+            else if case .notInstalled = row.state, row.release != nil { QTag("Get") }
         }
         .padding(.horizontal, PortalMetrics.gap12)
         .padding(.vertical, Theme.s2)
@@ -121,9 +121,9 @@ struct AppDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 hero
-                if let version = row.updateAvailable, let notes = row.entry.release?.notes {
-                    section(header: "What\u{2019}s new in \(version)") {
-                        Text(notes).font(Theme.fontSM()).foregroundStyle(Theme.muted)
+                if let release = row.release, row.updateAvailable != nil || row.state == .notInstalled, let notes = release.notes {
+                    section(header: row.updateAvailable != nil ? "What\u{2019}s new in \(release.version)" : "Release \(release.version)") {
+                        Text(Self.notesText(notes)).font(Theme.fontSM()).foregroundStyle(Theme.muted).lineLimit(14)
                             .padding(.horizontal, Theme.s4).padding(.vertical, Theme.s3)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(RoundedRectangle(cornerRadius: Theme.radiusLg).fill(Theme.panel))
@@ -158,6 +158,7 @@ struct AppDetail: View {
                 HStack(spacing: Theme.s1) {
                     if case .installed(let v) = row.state, !v.isEmpty { QTag("v\(v)", mono: true) }
                     QTag(row.id)
+                    releaseTag
                     if let bytes = row.modelBytes, !row.models.isEmpty {
                         QTag(row.modelBytesAreDefaults ? "\(Library.formatBytes(bytes)) default models" : "\(Library.formatBytes(bytes)) of models", mono: true)
                     }
@@ -183,23 +184,57 @@ struct AppDetail: View {
         .clipped()
     }
 
+    /// GitHub release notes are Markdown; inline styling is kept, line breaks too.
+    static func notesText(_ notes: String) -> AttributedString {
+        let plain = notes.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
+            var l = String(line)
+            while l.hasPrefix("#") { l.removeFirst() }
+            if l != line { l = l.trimmingCharacters(in: .whitespaces).uppercased() }
+            if l.hasPrefix("- ") { l = "\u{2022} " + l.dropFirst(2) }
+            return l
+        }.joined(separator: "\n")
+        return (try? AttributedString(markdown: plain, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(plain)
+    }
+
+    @ViewBuilder var releaseTag: some View {
+        switch row.lookup {
+        case .noRelease: QTag("No release yet")
+        case .notInstallable(let why): QTag("Not installable", style: .warn, icon: "exclamationmark.triangle").help(why)
+        case .rateLimited(let reset):
+            QTag(reset.map { "GitHub limit \u{00B7} retry after \($0.formatted(date: .omitted, time: .shortened))" } ?? "GitHub limit \u{00B7} retry later",
+                 style: .warn, icon: "clock")
+        case .release(let r): if row.updateAvailable == nil, case .notInstalled = row.state { QTag("v\(r.version) available", mono: true) }
+        case .network, nil: EmptyView()
+        }
+    }
+
     @ViewBuilder var actions: some View {
-        switch row.state {
-        case .installed:
-            if let v = row.updateAvailable {
-                Button {} label: { QButtonLabel(symbol: "arrow.clockwise", title: "Update to \(v)") }
-                    .buttonStyle(QButtonStyle(kind: .primary)).disabled(true)
-                    .help("App downloads arrive with the release channel")
-                Button { model.open(row) } label: { QButtonLabel(symbol: "play.fill", title: "Open") }
-                    .buttonStyle(QButtonStyle())
-            } else {
-                Button { model.open(row) } label: { QButtonLabel(symbol: "play.fill", title: "Open") }
-                    .buttonStyle(QButtonStyle(kind: .primary))
+        if let op = model.appOps.state(for: row.id) {
+            AppOperationStrip(state: op, onCancel: { model.appOps.cancel(row.id) }, onRetry: { model.appOps.retry(row.id) })
+                .frame(width: 280)
+            if case .failed = op.phase, case .installed = row.state {
+                Button { model.open(row) } label: { QButtonLabel(symbol: "play.fill", title: "Open") }.buttonStyle(QButtonStyle())
             }
-        case .notInstalled:
-            Button {} label: { QButtonLabel(symbol: "arrow.down.to.line", title: "Get") }
-                .buttonStyle(QButtonStyle(kind: .primary)).disabled(true)
-                .help("App downloads arrive with the release channel")
+        } else {
+            switch row.state {
+            case .installed:
+                if let v = row.updateAvailable {
+                    Button { model.requestInstall(row) } label: { QButtonLabel(symbol: "arrow.clockwise", title: "Update to \(v)") }
+                        .buttonStyle(QButtonStyle(kind: .primary))
+                    Button { model.open(row) } label: { QButtonLabel(symbol: "play.fill", title: "Open") }
+                        .buttonStyle(QButtonStyle())
+                } else {
+                    Button { model.open(row) } label: { QButtonLabel(symbol: "play.fill", title: "Open") }
+                        .buttonStyle(QButtonStyle(kind: .primary))
+                }
+            case .notInstalled:
+                if let release = row.release {
+                    Button { model.requestInstall(row) } label: {
+                        QButtonLabel(symbol: "arrow.down.to.line", title: "Get \u{00B7} \(Library.formatBytes(release.size))")
+                    }
+                    .buttonStyle(QButtonStyle(kind: .primary))
+                }
+            }
         }
     }
 

@@ -14,11 +14,6 @@ final class AppCatalogueTests: XCTestCase {
         return try c.canonicalData
     }
 
-    func release(url: String) -> AppRelease {
-        AppRelease(version: "1.0.0", channel: "stable", minMacOS: "14.0",
-                   asset: AppAsset(url: url, sha256: String(repeating: "a", count: 64), bytes: 10))
-    }
-
     func testRealAppsJSONDecodesAndValidates() throws {
         let c = try AppsCatalogue.decodeCanonical(try realBytes())
         XCTAssertEqual(c.schema, "quantum-apps/1")
@@ -65,24 +60,22 @@ final class AppCatalogueTests: XCTestCase {
         XCTAssertThrowsError(try AppsCatalogue.decodeCanonical(badModel))
     }
 
-    func testAssetHostRule() throws {
-        let good = "https://github.com/exalandru/quantum-releases/releases/download/qis-1.0.0/Q.zip"
-        let ok = try canonical { $0.apps[0].release = release(url: good) }
-        XCTAssertNotNil(try AppsCatalogue.decodeCanonical(ok).apps[0].release)
-        let bad = [
-            "https://evil.example.com/exalandru/quantum-releases/releases/download/x.zip",
-            "https://github.com/other/quantum-releases/releases/download/x.zip",
-            "http://github.com/exalandru/quantum-releases/releases/download/x.zip",
-            "https://github.com.evil.com/exalandru/quantum-releases/releases/download/x.zip",
-            "https://github.com@evil.com/exalandru/quantum-releases/releases/download/x.zip",
-            "https://github.com/exalandru/quantum-releases/releases/download/",
-        ]
-        for url in bad {
-            let data = try canonical { $0.apps[0].release = release(url: url) }
-            XCTAssertThrowsError(try AppsCatalogue.decodeCanonical(data), url) {
-                guard case .assetHostNotAllowed = $0 as? AppsError else { return XCTFail("\(url): \($0)") }
+    func testGithubRepoRules() throws {
+        let c = try AppsCatalogue.decodeCanonical(try realBytes())
+        XCTAssertEqual(c.apps.map(\.githubRepo), ["Quantum-Image-Studio", "Quantum-Video-Upscaler", "Quantum-Image-Upscaler",
+                                                  "Quantum-Film-Maker", "Quantum-Music-Composer", "Quantum-Media-Encoder"])
+        for bad in ["", "a/b", "..", ".", "evil repo", "a?b", "exalandru/x", "x\u{00E9}"] {
+            let data = try canonical { $0.apps[0].githubRepo = bad }
+            XCTAssertThrowsError(try AppsCatalogue.decodeCanonical(data), bad) {
+                XCTAssertEqual($0 as? AppsError, .invalidGithubRepo(appId: "qis", repo: bad))
             }
         }
+        let dup = try canonical { $0.apps[1].githubRepo = $0.apps[0].githubRepo }
+        XCTAssertThrowsError(try AppsCatalogue.decodeCanonical(dup)) {
+            XCTAssertEqual($0 as? AppsError, .duplicateGithubRepo("Quantum-Image-Studio"))
+        }
+        XCTAssertEqual(AppsCatalogue.githubOwner, "exalandru")
+        XCTAssertNil(AppsCatalogue.requiredTeamID)
     }
 
     func testUnknownSchemaRefused() throws {

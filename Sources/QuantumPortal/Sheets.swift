@@ -16,6 +16,9 @@ struct SheetHost: View {
                              onDecline: { portal.ops.resolveLicense(request.id, accepted: false) },
                              onAccept: { portal.ops.resolveLicense(request.id, accepted: true) })
                     .id(request.id)
+            } else if let quit = portal.quitRequest {
+                scrim
+                QuitSheet(request: quit, onCancel: { portal.quitRequest = nil }, onQuit: { portal.confirmQuit() })
             } else if let move = portal.moveRequest {
                 scrim
                 MoveStoreSheet(request: move, current: portal.blobRoot, onCancel: { portal.moveRequest = nil },
@@ -216,11 +219,43 @@ struct RemoveSheet: View {
 struct NoticeBar: View {
     let notice: Notice
     let onClose: () -> Void
+    @Environment(PortalModel.self) private var portal
     var body: some View {
         HStack(spacing: Theme.s2) {
             QBanner(style: notice.style == .info ? .info : notice.style == .warn ? .warn : .down) { Text(notice.text) }
+            if let id = notice.openAppId {
+                Button { portal.openApp(id: id) } label: { QButtonLabel(symbol: "play.fill", title: "Open \(portal.appName(id))") }
+                    .buttonStyle(QButtonStyle())
+            }
             QIconButton(symbol: "xmark", kind: .row, help: "Dismiss", action: onClose)
         }
         .padding(.horizontal, Theme.s3).padding(.vertical, Theme.s2)
+    }
+}
+
+// MARK: - Quit to update
+
+struct QuitSheet: View {
+    let request: QuitRequest
+    let onCancel: () -> Void
+    let onQuit: () -> Void
+
+    var body: some View {
+        let app = request.job.app
+        SheetFrame {
+            SheetHead(iconAppId: app.appId, title: "Quit \(app.displayName) to update") {
+                QTag("v\(request.job.release.version)", mono: true)
+            }
+            VStack(alignment: .leading, spacing: Theme.s3) {
+                QBanner(style: .info) {
+                    Text("\(app.displayName) is running. Quit & Update closes it, then installs version \(request.job.release.version). Unsaved work in the app may ask you to save first; if it does not quit within 15 seconds the update stops and nothing changes.")
+                }
+            }
+            .padding(.horizontal, Theme.s4).padding(.bottom, Theme.s3)
+            SheetFoot(note: "The old version goes to the Trash.") {
+                Button("Cancel") { onCancel() }.buttonStyle(QButtonStyle(kind: .ghost))
+                Button("Quit & Update") { onQuit() }.buttonStyle(QButtonStyle(kind: .primary))
+            }
+        }
     }
 }

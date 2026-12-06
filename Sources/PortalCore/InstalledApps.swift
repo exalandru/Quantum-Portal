@@ -19,7 +19,9 @@ public struct WorkspaceAppLocator: AppLocator {
     public func locate(bundleId: String) -> InstalledApp? {
         let urls = NSWorkspace.shared.urlsForApplications(withBundleIdentifier: bundleId)
         guard let url = urls.first(where: { $0.path.hasPrefix("/Applications/") }) ?? urls.first else { return nil }
-        let version = Bundle(url: url)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        // The Info.plist is read from disk each time: `Bundle(url:)` caches and would report a replaced bundle's old version.
+        let plist = NSDictionary(contentsOf: url.appendingPathComponent("Contents/Info.plist"))
+        let version = plist?["CFBundleShortVersionString"] as? String
         return InstalledApp(url: url, version: version)
     }
 }

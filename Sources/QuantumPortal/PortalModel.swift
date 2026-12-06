@@ -34,6 +34,14 @@ struct Notice: Identifiable {
     let id = UUID()
     var style: Style
     var text: String
+    /// An app that can be opened from the notice ("Open <name>", decision D-d).
+    var openAppId: String?
+}
+
+/// An install or update waiting for the user to quit the running app (decision D-d).
+struct QuitRequest: Identifiable {
+    var id: String { job.app.appId }
+    var job: AppInstallCenter.Job
 }
 
 @MainActor
@@ -67,6 +75,9 @@ final class PortalModel {
     let machine = MachineInfo.summary()
     let storeRoot: URL
     let ops: OperationCenter
+    let appOps: AppInstallCenter
+    var quitRequest: QuitRequest?
+    private(set) var releases: [String: ReleaseLookup] = [:]   // by appId
 
     @ObservationIgnored private let host: StoreHost
     @ObservationIgnored private let activityURL: URL
@@ -74,6 +85,9 @@ final class PortalModel {
     @ObservationIgnored private let tokenCache = HFTokenCache()
     @ObservationIgnored private let locator: any AppLocator = WorkspaceAppLocator()
     @ObservationIgnored private var started = false
+    @ObservationIgnored private let releaseClient = ReleaseClient(userAgent: PortalModel.version)
+    @ObservationIgnored private var justInstalled: [String: InstalledApp] = [:]   // by bundle id, until Launch Services catches up
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
 
     init() {
         let h = StoreHost()
@@ -84,6 +98,14 @@ final class PortalModel {
         let url = ProcessInfo.processInfo.environment["QP_ACTIVITY_FILE"].map { URL(fileURLWithPath: $0) } ?? ActivityStore.defaultURL()
         activityURL = url
         activity = ActivityStore.load(from: url)
+        var downloader: any DMGDownloading = URLSessionDMGDownloader()
+        #if DEBUG
+        if let ms = ProcessInfo.processInfo.environment["QP_DEBUG_DOWNLOAD_DELAY"].flatMap(UInt64.init) {
+            downloader = SlowDMGDownloader(inner: downloader, millisecondsPerChunk: ms)
+        }
+        #endif
+        appOps = AppInstallCenter(installer: AppInstaller(downloader: downloader))
+        appOps.onOutcome = { [weak self] outcome in self?.finish(outcome) }
         ops.onFinished = { [weak self] in await self?.reload() }
         ops.onOutcome = { [weak self] outcome in self?.record(outcome) }
     }
@@ -252,7 +274,7 @@ final class PortalModel {
     }
 
     /// Operations running or queued (Activity segment count).
-    var runningCount: Int { ops.running.count + (moving == nil ? 0 : 1) }
+    var runningCount: Int { ops.running.count + appOps.running.count + (moving == nil ? 0 : 1) }
 
     var selectedRow: AppRow? { rows.first { $0.id == selectedAppId } ?? rows.first }
 
@@ -288,13 +310,15 @@ final class PortalModel {
         #if DEBUG
         debugPreview()
         #endif
-        await refresh()
+        await refresh(explicit: false)
     }
 
-    func refresh() async {
+    /// `explicit`: the user pressed Check for Updates (releases are asked again at once, not once per 10 minutes).
+    func refresh(explicit: Bool = true) async {
         guard !refreshing else { return }
         refreshing = true
         defer { refreshing = false }
+        let releasesTask = Task { await refreshReleases(force: explicit) }
         do {
             catalogue = try await host.refreshCatalogue()
             offline = false
@@ -305,6 +329,21 @@ final class PortalModel {
                                  error: OperationCenter.message(error)))
         }
         await reload()
+        await releasesTask.value
+    }
+
+    /// Asks GitHub for the latest release of every app (spec §3.4).
+    func refreshReleases(force: Bool) async {
+        guard let apps else { return }
+        let client = releaseClient
+        let found = await withTaskGroup(of: (String, ReleaseLookup).self) { group in
+            for app in apps.apps { group.addTask { (app.appId, await client.latest(repo: app.githubRepo, force: force)) } }
+            var out: [String: ReleaseLookup] = [:]
+            for await (id, lookup) in group { out[id] = lookup }
+            return out
+        }
+        releases = found
+        rebuild()
     }
 
     /// Re-reads installs.json and the installed manifests, then rebuilds every derived value.
@@ -321,13 +360,18 @@ final class PortalModel {
         var versions: [String: String?] = [:]
         var urls: [String: URL] = [:]
         for app in apps.apps {
-            if let found = locator.locate(bundleId: app.bundleId) {
+            var located = locator.locate(bundleId: app.bundleId)
+            if let j = justInstalled[app.bundleId] {
+                let have = located?.version.flatMap(DottedVersion.init), mine = j.version.flatMap(DottedVersion.init)
+                if located == nil || (have != nil && mine != nil && have! < mine!) { located = j }
+            }
+            if let found = located {
                 versions[app.bundleId] = .some(found.version)
                 urls[app.appId] = found.url
             }
         }
         installedURLs = urls
-        rows = Library.rows(apps: apps, catalogue: catalogue, installs: installs, installedVersions: versions)
+        rows = Library.rows(apps: apps, catalogue: catalogue, installs: installs, installedVersions: versions, releases: releases)
         breakdown = StorageMath.breakdown(installed: installedBlobs, apps: apps)
         volume = VolumeInfo.read(at: host.store.layout.blobRoot)
     }
@@ -335,6 +379,73 @@ final class PortalModel {
     func open(_ row: AppRow) {
         guard let url = installedURLs[row.id] else { return }
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    // MARK: App install and update (decisions D-c, D-d, D-f)
+
+    /// Get / Update from the hero. A running app is asked to quit first.
+    func requestInstall(_ row: AppRow) {
+        guard let release = row.release, !appOps.isBusy(row.id) else { return }
+        guard row.entry.bundleId != Bundle.main.bundleIdentifier else {
+            notice = Notice(style: .info, text: "Quantum Portal does not update itself yet. Version \(release.version) is available on GitHub.")
+            return
+        }
+        let target: InstallTarget
+        let isUpdate: Bool
+        if let url = installedURLs[row.id] { target = .replace(url); isUpdate = true }
+        else { target = .new(inDirectory: appOps.installer.newInstallDirectory()); isUpdate = false }
+        let job = AppInstallCenter.Job(app: row.entry, release: release, target: target, isUpdate: isUpdate)
+        if isUpdate, !NSRunningApplication.runningApplications(withBundleIdentifier: row.entry.bundleId).isEmpty {
+            quitRequest = QuitRequest(job: job)
+        } else {
+            appOps.start(job)
+        }
+    }
+
+    /// Quit & Update: asks the app to quit and waits up to 15 s; never forces it.
+    func confirmQuit() {
+        guard let request = quitRequest else { return }
+        quitRequest = nil
+        let job = request.job
+        let id = job.app.bundleId
+        appOps.waitForQuit(job)
+        Task {
+            for running in NSRunningApplication.runningApplications(withBundleIdentifier: id) { running.terminate() }
+            let deadline = Date().addingTimeInterval(15)
+            while !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty, Date() < deadline {
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                if appOps.state(for: job.app.appId) == nil { return }   // cancelled while waiting
+            }
+            if NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty {
+                appOps.start(job)
+            } else {
+                appOps.fail(job.app.appId, "\(job.app.displayName) is still running. Quit it, then try again.")
+            }
+        }
+    }
+
+    private func finish(_ o: AppInstallCenter.Outcome) {
+        let name = o.job.app.displayName, version = o.job.release.version
+        var entry = ActivityEntry(kind: .appInstall, result: .ok, title: "", bytes: o.job.release.size, duration: o.duration)
+        switch o.result {
+        case .ok(let r):
+            justInstalled[o.job.app.bundleId] = InstalledApp(url: r.installedURL, version: version)
+            entry.title = o.job.isUpdate ? "\(name) updated to \(version)" : "\(name) \(version) installed"
+            var text = entry.title + "."
+            if !r.oldBundleTrashed, let old = r.oldBundle { text += " The old version could not be moved to the Trash; it is at \(old.path)." }
+            notice = Notice(style: r.oldBundleTrashed || r.oldBundle == nil ? .info : .warn, text: text, openAppId: o.job.app.appId)
+        case .cancelled:
+            entry.result = .cancelled; entry.title = "\(name) \(version) cancelled"
+        case .failed(let m):
+            entry.result = .failed; entry.error = m
+            entry.title = "\(name) \(version) could not be \(o.job.isUpdate ? "updated" : "installed")"
+        }
+        record(entry)
+        rebuild()
+    }
+
+    func openApp(id: String) {
+        if let row = rows.first(where: { $0.id == id }) { open(row) }
     }
 
     // MARK: Model operations
@@ -407,6 +518,17 @@ final class PortalModel {
         case "move": if let p = env["QP_DEBUG_MOVE_TARGET"] { prepareMove(to: URL(fileURLWithPath: p, isDirectory: true)) }
         default: break
         }
+        if env["QP_DEBUG_UPDATE"] != nil {
+            // QP_DEBUG_UPDATE=<appId> presses Update / Get of that app once its release is known (screenshots).
+            let id = env["QP_DEBUG_UPDATE"]!
+            Task {
+                for _ in 0..<60 {
+                    if let row = rows.first(where: { $0.id == id }), row.release != nil { selectedAppId = id; requestInstall(row); return }
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                }
+            }
+        }
+        if let id = env["QP_DEBUG_SELECT"] { selectedAppId = id }
         // QP_DEBUG_GET=<modelId>:<variant> starts a real download (screenshots of a running item).
         if let spec = env["QP_DEBUG_GET"]?.split(separator: ":"), spec.count == 2, let e = entry(String(spec[0])),
            let v = Variant(rawValue: String(spec[1])), let apps {

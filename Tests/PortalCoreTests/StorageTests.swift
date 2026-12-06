@@ -8,7 +8,7 @@ final class StorageTests: XCTestCase {
         InstalledBlobs(modelId: id, variant: v, release: 1, blobs: blobs(pairs))
     }
     func app(_ id: String, _ models: [String]) -> AppEntry {
-        AppEntry(appId: id, bundleId: "com.exalandru.\(id)", displayName: "App \(id)", summary: "",
+        AppEntry(appId: id, bundleId: "com.exalandru.\(id)", displayName: "App \(id)", summary: "", githubRepo: "Repo",
                  requirements: models.map { AppRequirement(modelId: $0, minRelease: 1, defaultVariant: .q8, optional: true) })
     }
 

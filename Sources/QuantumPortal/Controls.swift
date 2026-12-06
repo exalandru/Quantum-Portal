@@ -135,3 +135,38 @@ struct OperationStrip: View {
         return "\(verb) · \(Library.formatBytes(state.done)) of \(Library.formatBytes(state.total))"
     }
 }
+
+/// Progress, cancel and failure of an app install or update (hero of the Apps view).
+struct AppOperationStrip: View {
+    let state: AppInstallCenter.State
+    let onCancel: () -> Void
+    let onRetry: () -> Void
+
+    var body: some View {
+        switch state.phase {
+        case .failed(let message):
+            HStack(spacing: Theme.s2) {
+                QTag(message, style: .down, icon: "exclamationmark.triangle", truncate: true)
+                Button { onRetry() } label: { QButtonLabel(symbol: "arrow.clockwise", title: "Retry") }
+                    .buttonStyle(QButtonStyle())
+                QIconButton(symbol: "xmark", kind: .row, help: "Dismiss", action: onCancel)
+            }
+        case .waitingForQuit:
+            HStack(spacing: Theme.s2) {
+                QSpinner(color: Theme.accent)
+                Text(AppInstallCenter.caption(state)).font(Theme.mono).foregroundStyle(Theme.muted)
+                QIconButton(symbol: "xmark", kind: .row, help: "Cancel", action: onCancel)
+            }
+        case .running, .cancelling:
+            VStack(alignment: .leading, spacing: Theme.s1) {
+                HStack(spacing: Theme.s2) {
+                    QProgressBar(fraction: state.fraction)
+                    QIconButton(symbol: "xmark", kind: .row, help: "Cancel \u{2014} keeps the partial download so it can resume",
+                                enabled: state.phase == .running(.downloading), action: onCancel)
+                }
+                Text("\(state.isUpdate ? "Updating to" : "Installing") \(state.version) \u{00B7} \(AppInstallCenter.caption(state))")
+                    .font(Theme.mono).foregroundStyle(Theme.muted)
+            }
+        }
+    }
+}
