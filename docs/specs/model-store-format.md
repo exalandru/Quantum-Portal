@@ -205,6 +205,38 @@ Each app embeds its requirements (bundle resource `quantum-requirements.json`):
 
 `apps.json` (ADR 0005) copies these requirements for apps that are not installed yet.
 
+### 3.4 App catalogue — `apps.json`
+
+Hosted in the public GitHub repository `exalandru/quantum-releases` (ADR 0005), file `apps.json`;
+authored in the Quantum Portal repository (`releases/apps.json`) and bundled in the Portal as the
+offline/dev fallback. Same canonical-JSON and sequence rules as the model catalogue (§2.3, §3.2):
+a lower `sequence` than the last accepted one is refused.
+
+```json
+{ "schema": "quantum-apps/1",
+  "sequence": 1,
+  "generatedAt": "2026-12-06T10:00:00Z",
+  "apps": [
+    { "appId": "qvu", "bundleId": "com.exalandru.qvu", "displayName": "Quantum Video Upscaler",
+      "summary": "Video upscaling and restoration",
+      "requirements": [ { "modelId": "seedvr2-3b", "minRelease": 1, "defaultVariant": "q8", "optional": true } ],
+      "release": { "version": "1.0.0", "channel": "stable", "minMacOS": "14.0",
+                   "asset": { "url": "https://github.com/exalandru/quantum-releases/releases/download/qvu-1.0.0/Quantum-Video-Upscaler-1.0.0.zip",
+                              "sha256": "…", "bytes": 12345678 },
+                   "notes": "…", "publishedAt": "…" } } ] }
+```
+
+- `appId`: `[a-z0-9-]+`, unique; `bundleId` unique.
+- `requirements`: same objects as `quantum-requirements/1` `models`.
+- `release` is `null` while an app has no published build (it can still be detected and opened when
+  installed).
+- `asset.url` must be `https://github.com/exalandru/quantum-releases/releases/download/…`; the Portal
+  refuses any other host. The asset is a zip of the `.app` (`ditto -c -k --keepParent`).
+- Integrity before install: asset sha256 and bytes match; the extracted bundle's `CFBundleIdentifier`
+  and `CFBundleShortVersionString` equal `bundleId` / `version`; its code signature is valid
+  (`SecStaticCodeCheckValidity`). The Team-ID requirement is a Portal code constant, never a field
+  of this file (ADR 0005, Interim).
+
 ---
 
 ## 4. Store layout
