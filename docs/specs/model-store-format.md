@@ -189,7 +189,8 @@ pinned branch head (`main`) and **verified by sequence** (see 3.2).
       "release": 1,
       "upstream": { "repo": "Serveurperso/MiniMax-Music3-GGUF", "revision": "d4f7a6402a4ca10c8b3ca2f648c8a46c103558bc" },
       "variants": {
-        "native": { "manifest": { "repo": "quantum-suite/quantum-catalog", "revision": "<dataset commit>",
+        "native": { "manifest": { "repo": "quantum-suite/quantum-catalog", "repoType": "dataset",
+                                  "revision": "<dataset commit>",
                                   "path": "manifests/minimax-music3-gguf/native/quantum-model.json",
                                   "sha256": "…", "bytes": 9000 },
                     "totalBytes": 12822954573 }
@@ -208,14 +209,21 @@ pinned branch head (`main`) and **verified by sequence** (see 3.2).
   restoration), `music` (music and audio generation), `language` (language models), `text-encoder`
   (text encoders used by other models). Absent or unknown → the client shows it under "Other"; a client
   never refuses a catalogue for it. The publish recipe is the source of the value.
+- `manifest.repoType` (optional, additive within `/1`): the kind of Hugging Face repo that hosts the
+  manifest. `"model"` (the default when absent) → `https://huggingface.co/{repo}/resolve/{revision}/{path}`;
+  `"dataset"` → `https://huggingface.co/datasets/{repo}/resolve/{revision}/{path}`. A writer omits the field
+  for `"model"`, so existing catalogue bytes do not change. A client MUST refuse an unknown `repoType` for
+  that variant only (the rest of the catalogue stays usable). It applies to the manifest only; blob
+  downloads keep using `source` (§2.2).
 - The catalogue contains **distribution facts only**. Engine capabilities (samplers, sizes,
   steps…) stay in each app, versioned with its engine.
 - A model listed with `origin: local-conversion` carries no manifest; the owning app's
   converter produces a manifest locally (ADR 0006).
 - An `origin: upstream` model's manifest is hosted in the catalogue dataset `quantum-suite/quantum-catalog`
   at `manifests/<modelId>/<variant>/quantum-model.json` (D14). The catalogue references it like any
-  published manifest (`repo` = `quantum-suite/quantum-catalog`, `revision` = the dataset commit that holds
-  the file, `path`, `sha256`, `bytes`). Blobs are not re-hosted: each file's `remote` is a path inside
+  published manifest (`repo` = `quantum-suite/quantum-catalog`, `repoType` = `"dataset"`, `revision` = the dataset
+  commit that holds the file, `path`, `sha256`, `bytes`; without `repoType` the client would ask the model-repo
+  URL, which does not exist). Blobs are not re-hosted: each file's `remote` is a path inside
   `source` (the publisher's repo pinned to a commit, §2.2), and downloads use that URL. The publish script
   writes the manifest (`quantum-publish manifest --origin upstream`). Upload order: the manifest commit
   first, then the catalogue whose entry names that commit.
