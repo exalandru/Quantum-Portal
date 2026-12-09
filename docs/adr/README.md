@@ -11,6 +11,7 @@
 | [0007](0007-shared-design-system-quantumui.md) | Shared SwiftUI design system (`QuantumUI`) in QuantumKit | Accepted (extends 0004) |
 | [0008](0008-local-content-filter.md) | License-required content filtering runs locally, per model | Accepted (amended: Show anyway, dev bypass, release gate) |
 | [0009](0009-quantum-suite-hf-organization.md) | Third-party quantized models published by the `quantum-suite` HF organization; in-house models on `exalandru` | Accepted (amends 0003) |
+| [0010](0010-staged-model-loading.md) | Pipeline stages load one at a time; the memory peak is the largest stage; residency is an optional optimisation | Accepted (QIS/QU audit open) |
 
 Product intent: [../VISION.md](../VISION.md). Store format: [../specs/model-store-format.md](../specs/model-store-format.md).
 
