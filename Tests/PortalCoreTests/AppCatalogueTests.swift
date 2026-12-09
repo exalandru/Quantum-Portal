@@ -17,7 +17,7 @@ final class AppCatalogueTests: XCTestCase {
     func testRealAppsJSONDecodesAndValidates() throws {
         let c = try AppsCatalogue.decodeCanonical(try realBytes())
         XCTAssertEqual(c.schema, "quantum-apps/1")
-        XCTAssertEqual(c.apps.map(\.appId), ["qis", "qvu", "qiu", "qfm", "qmc", "qme"])
+        XCTAssertEqual(c.apps.map(\.appId), ["qis", "qu", "qfm", "qmc", "qme"])
         XCTAssertEqual(c.apps.first { $0.appId == "qme" }?.requirements.count, 0)
     }
 
@@ -62,7 +62,7 @@ final class AppCatalogueTests: XCTestCase {
 
     func testGithubRepoRules() throws {
         let c = try AppsCatalogue.decodeCanonical(try realBytes())
-        XCTAssertEqual(c.apps.map(\.githubRepo), ["Quantum-Image-Studio", "Quantum-Video-Upscaler", "Quantum-Image-Upscaler",
+        XCTAssertEqual(c.apps.map(\.githubRepo), ["Quantum-Image-Studio", "Quantum-Upscaler",
                                                   "Quantum-Film-Maker", "Quantum-Music-Composer", "Quantum-Media-Encoder"])
         for bad in ["", "a/b", "..", ".", "evil repo", "a?b", "exalandru/x", "x\u{00E9}"] {
             let data = try canonical { $0.apps[0].githubRepo = bad }

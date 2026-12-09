@@ -227,10 +227,10 @@ the suite or changes its model needs, with a Portal release.
   "sequence": 1,
   "generatedAt": "2026-12-06T10:00:00Z",
   "apps": [
-    { "appId": "qvu", "bundleId": "com.exalandru.qvu", "displayName": "Quantum Video Upscaler",
-      "summary": "Low-resolution footage to clean 4K, 6K or 8K.",
-      "description": "SeedVR2 and Hone, tuned shot by shot. …",
-      "website": "https://www.exalandru.com/quantum-video-upscaler", "githubRepo": "Quantum-Video-Upscaler",
+    { "appId": "qu", "bundleId": "com.exalandru.qu", "displayName": "Quantum Upscaler",
+      "summary": "Low-resolution footage and stills, rebuilt at high resolution.",
+      "description": "SeedVR2 and Hone for video, tuned shot by shot. …",
+      "website": "https://www.exalandru.com/quantum-upscaler", "githubRepo": "Quantum-Upscaler",
       "requirements": [ { "modelId": "seedvr2-3b", "minRelease": 1, "defaultVariant": "q8", "optional": true } ] } ] }
 ```
 

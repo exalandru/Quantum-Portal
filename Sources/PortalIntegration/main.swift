@@ -1,5 +1,5 @@
 // Real-network acceptance of P2 against $QUANTUM_DEV_DATA/QuantumStore. Usage: PortalIntegration <1|2|3|4|status>
-// 1 realesrgan-x4plus for qis (+ qvu)   2 seedvr2-3b q4 for qvu, cancel at ~30 %, Get again (resume)
+// 1 realesrgan-x4plus for qis (+ qu)   2 seedvr2-3b q4 for qu, cancel at ~30 %, Get again (resume)
 // 3 verify(), switch seedvr2-3b q4 → q6   4 remove seedvr2-3b
 import AppKit
 import Foundation
@@ -97,7 +97,7 @@ case "bench":
     let e = try await entry("seedvr2-3b")
     let total = e.variants["q4"]?.totalBytes ?? 0
     let t0 = Date()
-    let o = try await ModelOperations.get(store: store, entry: e, variant: .q4, holders: [AppHolder(app: "com.exalandru.qvu", minRelease: 1)], transport: transport, acceptLicense: accept, progress: progressPrinter())
+    let o = try await ModelOperations.get(store: store, entry: e, variant: .q4, holders: [AppHolder(app: "com.exalandru.qu", minRelease: 1)], transport: transport, acceptLicense: accept, progress: progressPrinter())
     let dt = Date().timeIntervalSince(t0)
     log("BENCH outcome \(o) bytes \(total) in \(String(format: "%.2f", dt)) s = \(String(format: "%.1f", Double(total) / dt / 1e6)) MB/s")
 
@@ -137,7 +137,7 @@ case "1":
 
 case "2":
     let e = try await entry("seedvr2-3b")
-    let holders = [AppHolder(app: "com.exalandru.qvu", minRelease: 1)]
+    let holders = [AppHolder(app: "com.exalandru.qu", minRelease: 1)]
     let total = e.variants["q4"]?.totalBytes ?? 0
     log("seedvr2-3b q4 catalogue totalBytes \(gb(total))")
     let box = Box()

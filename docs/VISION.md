@@ -1,6 +1,6 @@
 # Quantum Portal — Vision
 
-Quantum Portal is the companion app of the Quantum Suite (QIS, QVU, QIU, QFM, QMC, QME…).
+Quantum Portal is the companion app of the Quantum Suite (QIS, QU, QFM, QMC, QME…).
 It installs, updates and launches the suite's apps and manages the ML models they share.
 
 ## Why it exists
@@ -56,8 +56,8 @@ these decisions are recorded now and executed later, one at a time.
 
 - **App icons**: the new per-app icon set lives in this repository (Portal commit `be90b3a`:
   icon colours, redrawn Image Upscaler and Film Maker icons). Each app must integrate its icon.
-- **QVU becomes Quantum Upscaler**: fold QIU's features into it so a single app covers
-  video *and* image upscaling.
+- **QVU becomes Quantum Upscaler** — done 2026-12-09: QIU folded in (video *and* image upscaling, one queue),
+  bundle `com.exalandru.qu`, appId `qu`, repo `QuantumUpscaler`; QIU archived.
 - **QIS becomes Quantum Media Studio**: fold QFM's features into it so a single app covers
   image *and* video generation. QIS, QVU, QIU and QFM all share substantial engine code;
   merging them simplifies the suite.
@@ -78,5 +78,5 @@ Each of these becomes an ADR (or a set of briefs) when its implementation starts
 | `QuantumKit` | shared Swift packages: `QuantumStore` (store client, manifest types), `QuantumUI` |
 | `QuantumPublish` | publication to Hugging Face: tooling, per-model recipes, the distribution registry (`docs/models.md`), the license audit (`docs/research/model-licenses.md`), publication plans |
 | `QuantumStylus` | Stylus 4B, the in-house prompt rewriter: data, training, evaluation (published through QuantumPublish) |
-| the apps (QIS, QVU, QIU, QFM, QMC, QME, …) | each app and its engine; they read the shared store through QuantumKit |
+| the apps (QIS, QU, QFM, QMC, QME, …) | each app and its engine; they read the shared store through QuantumKit |
 

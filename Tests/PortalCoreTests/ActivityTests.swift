@@ -72,7 +72,7 @@ private func tempFile() -> URL {
     }
 
     @Test func titles() {
-        #expect(ActivityText.got(model: "SeedVR2 3B", variant: "q4", apps: ["Quantum Video Upscaler"]) == "SeedVR2 3B q4 installed for Quantum Video Upscaler")
+        #expect(ActivityText.got(model: "SeedVR2 3B", variant: "q4", apps: ["Quantum Upscaler"]) == "SeedVR2 3B q4 installed for Quantum Upscaler")
         #expect(ActivityText.got(model: "Real-ESRGAN x4plus", variant: "native", apps: ["A", "B"]) == "Real-ESRGAN x4plus installed for A and B")
         #expect(ActivityText.switched(model: "M", from: "q4", to: "q6") == "M switched from q4 to q6")
     }
