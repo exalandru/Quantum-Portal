@@ -12,7 +12,7 @@ Last run: 2026-12-09 (since 2026-11-09)
 | First seen | Model (repo) | App | Verdict | Reason / what we wait for |
 |---|---|---|---|---|
 | 2026-12-09 | `ideogram-ai/Ideogram-4.6-dev` (9.3B, Ideogram 4.6 Non-Commercial, gated auto) | QIS | UPDATE | already in pipeline: `QuantumImageStudio/.hermes/plans/research-ideogram46-port.md`; NC like Ideogram 4 |
-| 2026-12-09 | `inclusionAI/Ming-Image-0.2-Design-Layer` (6B DiT, MIT, 65 GB repo) | QIS | CANDIDATE | decomposes a finished image into transparent RGBA layers (down to character parts); no equivalent in QIS. Unknown: MoE "bailingmm" encoder port cost |
+| 2026-12-09 | `inclusionAI/Ming-Image-0.2-Design-Layer` (24.9B total incl. 17B MoE MLLM, MIT, 65 GB repo) | QIS | CANDIDATE — I0 done | RGBA layer decomposition; no equivalent in QIS. I0: `QuantumImageStudio/.hermes/plans/research-ming-image-layer-port.md` (MoE MLLM always in the path = large port; DiT ≈ Fibo 2 layout; MLLM + VAE shared byte-for-byte with Design) |
 | 2026-12-09 | `inclusionAI/Ming-Image-0.2-Design` (6B DiT, MIT, 53 GB repo) | QIS | WATCH | design / text-rendering generator; overlaps Ideogram and Qwen-Image. Worth it only bundled with the Layer model (same stack) |
 | 2026-12-09 | `sensenova/SenseNova-U1.6-8B-MoT` (17.5B, Apache-2.0) | QIS | WATCH | unified understanding + generation; no quality signal yet against current QIS models |
 | 2026-12-09 | `akhaliq/MOSS-Image-IDM-2-Steps` (Apache-2.0 adapter on MOSS-Image-SFT) | QIS | WATCH | 2-step adapter for a model we ship; third-party upload, wait for an official OpenMOSS release |
@@ -23,7 +23,7 @@ Last run: 2026-12-09 (since 2026-11-09)
 | 2026-12-09 | `stdstu123/LynnReal-Omni-2-base` (33.1B, MiniMax-H3 licence) | QFM→QIS | SKIP | third-party H3 derivative; inherits the H3 territory clause |
 | 2026-12-09 | `kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers` (1.4B, MIT) | QU | UPDATE | already in pipeline: QU plan K-track (Kandinsky VSR 2.0, K2–K5) |
 | 2026-12-09 | `kandinskylab/Kandinsky-ImageSR-2.0` (4.0B, MIT) | QU | UPDATE | already in pipeline: QU plan "QIU P2: Kandinsky ImageSR 2.0" |
-| 2026-12-09 | `kopper/ReCaVSR` (Wan2.2-TI2V-5B finetune; code Apache-2.0, weights licence not stated) | QU | CANDIDATE | one-step streaming 4× video SR; transformer = Wan 2.2 TI2V-5B, already ported for QFM → cheap. Weights licence must be confirmed with the authors |
+| 2026-12-09 | `kopper/ReCaVSR` (5.3B, Wan2.2-TI2V-5B + merged LoRA; Apache-2.0 since HF commit `9c874580`) | QU | CANDIDATE — I0 done | one-step streaming 4× video SR. I0: `QuantumUpscaler/.hermes/plans/research-recavsr-port.md` (no Swift Wan port exists; ~3–3.8 k Swift lines; risk = windowed attention, CUDA-only reference) |
 | 2026-12-09 | `google/magenta-realtime-3` (CC-BY-4.0, 13.7 GB repo) | QMC | CANDIDATE | live accompaniment steered by audio input; a new mode for QMC, not a replacement. Encoder-decoder LLM + SpectroStream: new port |
 | 2026-12-09 | MiguMusic V1.0 (arXiv 2612.01638) | QMC | WATCH | full-song generation + rearrangement paper; no weights found on HF |
 | 2026-12-09 | `google/medgemma-2-*` | Stylus | SKIP | medical variants; no Gemma 5 announced |
