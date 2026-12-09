@@ -178,6 +178,22 @@ pinned branch head (`main`) and **verified by sequence** (see 3.2).
                    "restrictions": ["territory"], "label": "Not licensed in the EU, UK, KR, US" },
       "upstream": { "repo": "MiniMaxAI/MiniMax-H3-Image", "revision": "8ced6006…" },
       "variants": { "q8": { "estimatedBytes": 61000000000 }, "q6": {}, "q4": {} }
+    },
+    {
+      "modelId": "minimax-music3-gguf",
+      "displayName": "MiniMax Music 3 (GGUF)",
+      "origin": "upstream",
+      "category": "music",
+      "license": { "id": "minimax-music3-community", "name": "MiniMax-Music3 Community License",
+                   "acceptance": "click-through", "restrictions": ["attribution", "revenue-threshold"], "label": null },
+      "release": 1,
+      "upstream": { "repo": "Serveurperso/MiniMax-Music3-GGUF", "revision": "d4f7a6402a4ca10c8b3ca2f648c8a46c103558bc" },
+      "variants": {
+        "native": { "manifest": { "repo": "quantum-suite/quantum-catalog", "revision": "<dataset commit>",
+                                  "path": "manifests/minimax-music3-gguf/native/quantum-model.json",
+                                  "sha256": "…", "bytes": 9000 },
+                    "totalBytes": 12822954573 }
+      }
     }
   ]
 }
@@ -196,6 +212,13 @@ pinned branch head (`main`) and **verified by sequence** (see 3.2).
   steps…) stay in each app, versioned with its engine.
 - A model listed with `origin: local-conversion` carries no manifest; the owning app's
   converter produces a manifest locally (ADR 0006).
+- An `origin: upstream` model's manifest is hosted in the catalogue dataset `quantum-suite/quantum-catalog`
+  at `manifests/<modelId>/<variant>/quantum-model.json` (D14). The catalogue references it like any
+  published manifest (`repo` = `quantum-suite/quantum-catalog`, `revision` = the dataset commit that holds
+  the file, `path`, `sha256`, `bytes`). Blobs are not re-hosted: each file's `remote` is a path inside
+  `source` (the publisher's repo pinned to a commit, §2.2), and downloads use that URL. The publish script
+  writes the manifest (`quantum-publish manifest --origin upstream`). Upload order: the manifest commit
+  first, then the catalogue whose entry names that commit.
 - The publish script is the only writer. It refuses a model whose license audit row is not
   "publish allowed" (ADR 0003 invariant).
 
