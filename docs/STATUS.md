@@ -1,0 +1,95 @@
+# Quantum Suite — status and remaining work
+
+State as observed on 2026-12-10 (git, Hugging Face API, GitHub API, disk). This page is the suite-level
+index: one paragraph per repository, what blocks the next public release, and the open architecture
+findings. Details stay in each repository's plan (`<repo>/.hermes/plans/`) and in the ADRs
+([adr/](adr/README.md)). Update this page when a line stops being true.
+
+## Repositories
+
+| Repository | State | Public release | Unpushed |
+|---|---|---|---|
+| QuantumImageStudio (QIS) | image + video (QFM folded in), on the shared store, Krea styles, Stylus prompt format | v3.0.0 (2026-12-02, before the store) | 22 commits |
+| QuantumUpscaler (QU) | video + image (QIU folded in), stacked image stages, on the shared store | none found (GitHub API answers 404 for `exalandru/Quantum-Upscaler`: private or missing) | 15 commits |
+| QuantumMusicComposer (QMC) | four models on the shared store, Stylus prompt format, per-model description limits | v1.0.0 (2026-12-02, before the store) | 11 commits |
+| QuantumMediaEncoder (QME) | v1 delivered (R1a engine, R1b app); no models, no store | v1.0.0 (2026-12-02) | 3 commits |
+| QuantumPortal | 0.1.0: Apps, Models & storage, Activity, Settings, app install/update (P1–P5) | none | no remote |
+| QuantumKit | `QuantumStore`, `QuantumUI`, `QuantumModels` | none | no remote |
+| QuantumPublish | 23 model repositories under `quantum-suite`, catalogue sequence 19 | — | no remote |
+| QuantumStylus | v1.5 trained and evaluated; fused BF16 + q8 built locally for app tests; not published | — | no remote |
+| QuantumFilmMaker, QuantumImageUpscaler | retired (merged into QIS and QU); kept as local archives | — | no remote |
+
+## What blocks the next public release of the apps
+
+Every app on `main` now reads the shared store; every public build predates it. A release of QIS, QU or
+QMC needs all of the following.
+
+1. **Content filter (ADR 0008)** — no `QuantumSafety` code exists. Krea 2 Turbo and its nine styles are in
+   the QIS requirements and their licence requires the filter; FLUX.3 klein too. Needs the false-positive
+   benchmark and the user's threshold (Amendment 1).
+2. **Stylus** — the apps ship when Stylus replaces Gemma as the rewriter. v1.5 measures 894/905 held-out
+   refusals (98.8 %) and 139/141 negatives; the documented gate is ≥ 99 % and 0 false refusals
+   (`QuantumStylus/docs/PLAN.md`), and no waiver is recorded. The input guard (`QuantumStylus/guard/`) is
+   written but not integrated in the apps.
+3. **Developer ID** (ADR 0005, membership renewed January 2027) — also witnesses the App Group premise of
+   ADR 0001; today every build is ad-hoc signed and the store runs from `QP_STORE_ROOT`.
+4. **QuantumKit public** — the app packages depend on `../../../QuantumKit` by path; the public app
+   repositories cannot be built by anyone else until QuantumKit is published and referenced by URL + version.
+5. **Real store end-to-end run of QIS** (plan step A3) and the QU real chain render.
+
+## Remaining work by repository
+
+### QIS — plan `QuantumImageStudio/.hermes/plans/2026-12-09_store-and-qfm-merge.md`
+- In progress (other session): LTX-2.5 diffusion video decoder (DiffVAE), then Ideogram 4.6 dev
+  (goldens, parity, publication, app switch; Ideogram 4 then leaves the app, the catalogue and HF).
+- FLUX.3 klein publication (gated repository) and the Portal HF sign-in that makes it installable.
+- A3 real store run; H3-Image and Anima converted in the app on real weights; Krea styles render check (L4);
+  Anima q4 only if a leaner protected set passes.
+- Known gap against the mockup: the Light Table compact composer still shows the Context row.
+- Candidates with an inventory, no decision: Ming-Image Design Layer, SANA-Video 2.5, MAGI-2 preview
+  ([research/model-watch.md](research/model-watch.md)).
+
+### QU — plan `QuantumUpscaler/.hermes/plans/2026-12-06_quantum-upscaler.md`
+- Real chain render VOSR → SeedVR2 on the GPU; 7B / 7B Sharp image witness.
+- Tests: 8 skipped SeedVR2 DiT parity tests and 4 Hone parity tests to re-point at store blobs; image test
+  defaults still read `$QUANTUM_DEV_DATA/QIU/...` and `QIU_*` variables.
+- Paused: Kandinsky VSR 2.0 (K1 GPU hang, K2–K5), Kandinsky ImageSR 2.0. Candidate: ReCaVSR.
+- Backlog from QIU: anime profile, alpha upscaling, face restoration.
+
+### QMC — plan `QuantumMusicComposer/.hermes/plans/2026-12-09_store-and-minimax-mlx.md`
+- Track A (store) done. Track B (MiniMax Music 3 in the MLX engine, replaces the upstream GGUF entry) waits
+  for the user's go. Candidate: Magenta RealTime 3 (out of scope for now).
+
+### QME — `QuantumMediaEncoder/docs/ROADMAP.md`
+- v1 acceptance on a real week of work. v2: watch folders. Later: LUT / log / tone-map, HDR, CLI.
+
+### Portal, Kit, Publish
+- Portal: HF sign-in for gated repositories; signature pin and notarized releases once Developer ID exists;
+  a first real app update through the release channel.
+- Kit: `QuantumSafety` (item 1 above); remove the retired `qfm` app entry (SuiteApp, Theme, icon, gallery
+  fixture, tests).
+- Publish: FLUX.3 klein, Ideogram 4.6, Stylus 4B; upload of the manifests re-emitted with
+  `provenance.sources[]` if not done yet (`$QUANTUM_DEV_DATA/QuantumPublish-staging/reemit`); mixed-precision
+  q4e deferred. Registry rows for Wan, SkyReels and MiniMax H3 video describe models no engine runs today.
+
+### Stylus — `QuantumStylus/.hermes/HANDOFF.md`
+- Decide: a v1.6 round for the gate, or the gate met by model + input guard together.
+- `references/suite-facts.md` still teaches Film Maker, Video Upscaler and Image Upscaler; v1.5 answers
+  name them. To correct before any further training.
+- Then: A/B in QIS and QMC on real renders, publication (`exalandru/Stylus-4B…`), Gemma replaced in both apps.
+
+## Open architecture findings (audit 2026-12-10)
+
+| # | Severity | Finding | Evidence | Direction |
+|---|---|---|---|---|
+| F1 | High | Four active repositories and both archives exist only on one volume, 99 % full (47 GB free). `.hermes/` is globally git-ignored: plans, briefs, handoffs and the accepted mockups have no history at all. | `git remote -v` empty for Portal, Kit, Publish, Stylus, QFM, QIU; `df`; `~/.gitignore_global` | private remotes for the four; a tracked home for the mockups, which are the UI contract |
+| F2 | High | Open-source promise not met by construction: app packages reference QuantumKit by relative path. | `Package.swift` of QIS, QU, QMC apps, Portal, Publish | publish QuantumKit, reference by URL and version (ADR 0004 mechanism) |
+| F3 | High | ADR 0008 accepted, nothing implemented, models that require it already exposed on `main`. | no `QuantumSafety` symbol in any source | release gate, item 1 above |
+| F4 | Medium | Engine-side shared code not extracted (ADR 0004 "Proposed"): three safetensors loaders / weight stores / quantized-linear implementations, three app-side engine hosts (QIS 1600 lines, QMC 627, QU `MLXServer` + `EngineProcess`), the rewriter written twice (QIS `QISRewrite`, QMC `PromptRewriter`, two `StylusPrompts.swift`). | file inventory | extract the rewriter first (Stylus lands in both apps, Stylus Studio would be a third client), then the engine host; model code stays per app |
+| F5 | Medium | Two versions of `swift-test-guarded.sh` in nine copies. QMC, QME and Publish run the version that measures RSS, which does not see Metal memory: the ceiling is not enforced for QMC's MLX tests. | md5 of the copies; `grep footprint` | one script in QuantumKit, called by the others |
+| F6 | Medium | ADR 0001 (App Group container) and ADR 0005 (signed install/update) rest on premises that cannot be witnessed before Developer ID; ADR 0010 audit of QIS/QU still open. | ADR status lines | witness in January 2027; no design change expected |
+| F7 | Low | Retired names in live code and data: `SuiteApp.qfm`, `Theme.suiteQFM`, QU test defaults under `$QUANTUM_DEV_DATA/QIU`, Stylus suite facts, QuantumPublish native recipes citing `qiu-engine`. | `git grep` | sweep, one commit per repository |
+
+Not findings: mlx-swift 0.33.0 / mlx-swift-lm 3.33.0 / swift-transformers 1.4.0 pinned identically in every
+engine; macOS 14 and Swift tools 6.0 everywhere; one store format and one job contract (file maps) across
+QIS, QU and QMC; the Portal stays optional.

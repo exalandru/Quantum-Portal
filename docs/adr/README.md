@@ -13,7 +13,7 @@
 | [0009](0009-quantum-suite-hf-organization.md) | Third-party quantized models published by the `quantum-suite` HF organization; in-house models on `exalandru` | Accepted (amends 0003) |
 | [0010](0010-staged-model-loading.md) | Pipeline stages load one at a time; the memory peak is the largest stage; residency is an optional optimisation | Accepted (QIS/QU audit open) |
 
-Product intent: [../VISION.md](../VISION.md). Store format: [../specs/model-store-format.md](../specs/model-store-format.md).
+Product intent: [../VISION.md](../VISION.md). Current state and remaining work: [../STATUS.md](../STATUS.md). Store format: [../specs/model-store-format.md](../specs/model-store-format.md).
 
 These ADRs are suite-wide (store, distribution, apps, Portal) and live here. Publication itself lives in the
 **QuantumPublish** repository (`$QUANTUM_DEV_DATA/Projects/Quantum-Suite/QuantumPublish`): the per-model distribution registry

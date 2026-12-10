@@ -40,7 +40,7 @@ the cost of changing paths and formats is minimal.
 - No legacy: per-app model directories and per-app manifest formats are removed; on-device
   converters remain only for user-converted models (ADR 0006).
 
-Decisions: see [docs/adr/](adr/README.md).
+Decisions: see [docs/adr/](adr/README.md). Current state and remaining work: [STATUS.md](STATUS.md).
 
 ## Workspace layout
 
