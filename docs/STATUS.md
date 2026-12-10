@@ -9,7 +9,7 @@ findings. Details stay in each repository's plan (`<repo>/.hermes/plans/`) and i
 
 | Repository | State | Public release | Unpushed |
 |---|---|---|---|
-| QuantumImageStudio (QIS) | image + video (QFM folded in), on the shared store, Krea styles, Stylus prompt format | v3.0.0 (2026-12-02, before the store) | 22 commits |
+| QuantumImageStudio (QIS) | image + video (QFM folded in), on the shared store, Krea styles, Stylus prompt format | v3.0.0 (2026-12-02, before the store) | 30 commits |
 | QuantumUpscaler (QU) | video + image (QIU folded in), stacked image stages, on the shared store | none found (GitHub API answers 404 for `exalandru/Quantum-Upscaler`: private or missing) | 15 commits |
 | QuantumMusicComposer (QMC) | four models on the shared store, Stylus prompt format, per-model description limits | v1.0.0 (2026-12-02, before the store) | 11 commits |
 | QuantumMediaEncoder (QME) | v1 delivered (R1a engine, R1b app); no models, no store | v1.0.0 (2026-12-02) | 3 commits |
@@ -44,8 +44,14 @@ QMC needs all of the following.
 ## Remaining work by repository
 
 ### QIS — plan `QuantumImageStudio/.hermes/plans/2026-12-09_store-and-qfm-merge.md`
-- In progress (other session): LTX-2.5 diffusion video decoder (DiffVAE), then Ideogram 4.6 dev
-  (goldens, parity, publication, app switch; Ideogram 4 then leaves the app, the catalogue and HF).
+- Done 2026-12-10: LTX-2.5 complete (q8/q6/q4 published, diffusion video decoder DiffVAE as the per-job
+  "Quality" decoder, Enhance for video).
+- Ideogram 4.6 dev: engine code written on CPU; left = goldens, parity, publication, app switch (Ideogram 4 then
+  leaves the app, the catalogue and HF).
+- Content filter (ADR 0008): not started; required before any public release.
+- Planned (user, 2026-12-10): the built-in upscaler leaves QIS; its control becomes "Upscale in Quantum Upscaler"
+  (three open decisions and the order: `.hermes/plans/2026-12-10_per-app-audit.md`, W8).
+- Not audited yet (the other four apps were on 2026-12-10); store root still the old rule (A1).
 - FLUX.3 klein publication (gated repository) and the Portal HF sign-in that makes it installable.
 - A3 real store run; H3-Image and Anima converted in the app on real weights; Krea styles render check (L4);
   Anima q4 only if a leaner protected set passes.
