@@ -96,9 +96,10 @@ The directory is named after the App Group it stands in for (`com.exalandru.comm
 as the container will.
 
 State: the Portal, QU and QMC use the resolver (2026-12-10). QIS still carries its own copy of the old rule and
-adopts the resolver next. A store opened through a symlinked root is the same store (witness:
-`StoreLocationTests.storeThroughSymlinkIsTheSameStore`), which lets a development machine keep its store on another
-volume during the transition.
+adopts the resolver next. Where the model files live stays the user's choice, and it is one setting for the whole suite: the root above
+holds only the index (`store.json`, manifests, catalogue, leases), and the Portal's Move Store relocates `blobs/` and
+`tmp/` to any folder or volume, recorded in `store.json` (`blobRootBookmark`, spec §4.3) and read by QuantumStore in
+every app. No app has a store-location preference of its own.
 
 ## Open questions
 - Team ID of the account that will notarize (the personal team vs another).
