@@ -17,7 +17,11 @@ findings. Details stay in each repository's plan (`<repo>/.hermes/plans/`) and i
 | QuantumKit | `QuantumStore`, `QuantumUI`, `QuantumModels` | none | no remote |
 | QuantumPublish | 23 model repositories under `quantum-suite`, catalogue sequence 19 | — | no remote |
 | QuantumStylus | v1.5 trained and evaluated; fused BF16 + q8 built locally for app tests; not published | — | no remote |
-| QuantumFilmMaker, QuantumImageUpscaler | retired (merged into QIS and QU); kept as local archives | — | no remote |
+
+Quantum Film Maker and Quantum Image Upscaler are retired (merged into QIS and QU) and their repositories were
+deleted on 2026-12-10. Full git history (`*.bundle`, restore with `git clone <file>`), their mockups and plans
+(`*-hermes.tgz`) are kept in `$QUANTUM_DEV_DATA/QuantumSuite-archive/`; their model surveys moved to
+[research/video-models.md](research/video-models.md) and [research/upscaler-model-landscape.md](research/upscaler-model-landscape.md).
 
 ## What blocks the next public release of the apps
 
@@ -66,8 +70,7 @@ QMC needs all of the following.
 ### Portal, Kit, Publish
 - Portal: HF sign-in for gated repositories; signature pin and notarized releases once Developer ID exists;
   a first real app update through the release channel.
-- Kit: `QuantumSafety` (item 1 above); remove the retired `qfm` app entry (SuiteApp, Theme, icon, gallery
-  fixture, tests).
+- Kit: `QuantumSafety` (item 1 above).
 - Publish: FLUX.3 klein, Ideogram 4.6, Stylus 4B; upload of the manifests re-emitted with
   `provenance.sources[]` if not done yet (`$QUANTUM_DEV_DATA/QuantumPublish-staging/reemit`); mixed-precision
   q4e deferred. Registry rows for Wan, SkyReels and MiniMax H3 video describe models no engine runs today.
@@ -82,14 +85,14 @@ QMC needs all of the following.
 
 | # | Severity | Finding | Evidence | Direction |
 |---|---|---|---|---|
-| F1 | High | Four active repositories and both archives exist only on one volume, 99 % full (47 GB free). `.hermes/` is globally git-ignored: plans, briefs, handoffs and the accepted mockups have no history at all. | `git remote -v` empty for Portal, Kit, Publish, Stylus, QFM, QIU; `df`; `~/.gitignore_global` | private remotes for the four; a tracked home for the mockups, which are the UI contract |
+| F1 | High | Four active repositories exist only on one volume, 99 % full (44 GB free). `.hermes/` is globally git-ignored: plans, briefs, handoffs and the accepted mockups have no history at all. | `git remote -v` empty for Portal, Kit, Publish, Stylus; `df`; `~/.gitignore_global` | private remotes for the four; a tracked home for the mockups, which are the UI contract |
 | F2 | High | Open-source promise not met by construction: app packages reference QuantumKit by relative path. | `Package.swift` of QIS, QU, QMC apps, Portal, Publish | publish QuantumKit, reference by URL and version (ADR 0004 mechanism) |
 | F3 | High | ADR 0008 accepted, nothing implemented, models that require it already exposed on `main`. | no `QuantumSafety` symbol in any source | release gate, item 1 above |
 | F4 | Medium | Engine-side shared code not extracted (ADR 0004 "Proposed"): three safetensors loaders / weight stores / quantized-linear implementations, three app-side engine hosts (QIS 1600 lines, QMC 627, QU `MLXServer` + `EngineProcess`), the rewriter written twice (QIS `QISRewrite`, QMC `PromptRewriter`, two `StylusPrompts.swift`). | file inventory | extract the rewriter first (Stylus lands in both apps, Stylus Studio would be a third client), then the engine host; model code stays per app |
-| F5 | Medium | Two versions of `swift-test-guarded.sh` in nine copies. QMC, QME and Publish run the version that measures RSS, which does not see Metal memory: the ceiling is not enforced for QMC's MLX tests. | md5 of the copies; `grep footprint` | one script in QuantumKit, called by the others |
-| F6 | Medium | ADR 0001 (App Group container) and ADR 0005 (signed install/update) rest on premises that cannot be witnessed before Developer ID; ADR 0010 audit of QIS/QU still open. | ADR status lines | witness in January 2027; no design change expected |
-| F7 | Low | Retired names in live code and data: `SuiteApp.qfm`, `Theme.suiteQFM`, QU test defaults under `$QUANTUM_DEV_DATA/QIU`, Stylus suite facts, QuantumPublish native recipes citing `qiu-engine`. | `git grep` | sweep, one commit per repository |
+| F5 | Medium | ADR 0001 (App Group container) and ADR 0005 (signed install/update) rest on premises that cannot be witnessed before Developer ID; ADR 0010 audit of QIS/QU still open. | ADR status lines | witness in January 2027; no design change expected |
+| F6 | Low | Retired names in live code and data: QU test defaults under `$QUANTUM_DEV_DATA/QIU`, Stylus suite facts, QuantumPublish native recipes citing `qiu-engine`. | `git grep` | sweep, one commit per repository |
 
 Not findings: mlx-swift 0.33.0 / mlx-swift-lm 3.33.0 / swift-transformers 1.4.0 pinned identically in every
 engine; macOS 14 and Swift tools 6.0 everywhere; one store format and one job contract (file maps) across
-QIS, QU and QMC; the Portal stays optional.
+QIS, QU and QMC; the Portal stays optional; one `swift-test-guarded.sh` (physical footprint, sees Metal memory)
+behind every `make test`, identical in the eight repositories.
