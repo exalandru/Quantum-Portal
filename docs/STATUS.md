@@ -51,7 +51,11 @@ QMC needs all of the following.
 - Content filter (ADR 0008): not started; required before any public release.
 - Planned (user, 2026-12-10): the built-in upscaler leaves QIS; its control becomes "Upscale in Quantum Upscaler"
   (three open decisions and the order: `.hermes/plans/2026-12-10_per-app-audit.md`, W8).
-- Not audited yet (the other four apps were on 2026-12-10); store root still the old rule (A1).
+- Audited 2026-12-10 (A13-A18 below; report `QuantumImageStudio/build/agents/audit-2026-12-10.md`). Store root
+  still the old rule (A1).
+- Ideogram 4.6 goldens and parity on real weights: running (2026-12-10 evening).
+- FLUX.3 klein: engine and footprints done; missing = requirements row, publication, content filter.
+- H3-Image and Anima local conversion: complete in code, never run on real weights.
 - FLUX.3 klein publication (gated repository) and the Portal HF sign-in that makes it installable.
 - A3 real store run; H3-Image and Anima converted in the app on real weights; Krea styles render check (L4);
   Anima q4 only if a leaner protected set passes.
@@ -117,6 +121,12 @@ Read from the code by one audit per app; "to witness" means a run is needed to o
 | A10 | QMC, QIS | Medium | The Enhance loader, Stylus marker and tokenizer code exist twice and have begun to drift (QIS accepts `stylus-4b` and loads the tokenizer strictly, QMC does neither). | QMC report C13 | F4: one rewriter module in QuantumKit |
 | A11 | Portal | Medium | Blob relocation holds the store lock for the whole copy (needs a spec amendment); "Verify models" has no UI caller (needs a mockup). Fixed 2026-12-10: launch sweep of an interrupted app install, refused catalogues no longer shown as "Offline", single instance. | Portal report C5, C8 | spec amendment; mockup |
 | A12 | QU | Low | `KandinskyMLX` is reachable from no runtime path; the app refuses Kandinsky stages before a run (track paused). | QU report C-8 | resumes with the K-track |
+| A13 | QIS | Medium | No watchdog on a request and no cancel escalation: an engine that stops answering stalls the queue (QMC had the same and is fixed, `c722e2b`). Read from code, not observed. | QIS report C2 (`build/agents/audit-2026-12-10.md`) | same mechanism as QMC |
+| A14 | QIS | Medium | At relaunch every job that was queued is marked failed; none is restarted. | QIS report C3 | decision: restore the queue or keep failing them |
+| A15 | QIS | Medium | Every real-weight image parity test skips silently on this machine: their default snapshot path (`$QUANTUM_DEV_DATA/AI Models/Diffusion/hub`) no longer exists. 65 `XCTSkip` sites. | QIS report C8 | defaults re-pointed at the store; a mode where a skip is a failure for GPU sessions |
+| A16 | QIS | Medium (hypothesis) | An H3-Image or Anima install interrupted by a quit or crash may leave the downloaded originals (up to 68.6 GB) in the store's tmp; nothing sweeps them at launch. | QIS report C9 | settle by a run; launch sweep |
+| A17 | QIS | Medium | ADR 0010 audit done: only H3-Image frees its transformer between requests; LTX-2.5 keeps everything resident; nothing is released under memory pressure. Two hypotheses to measure: warm-request peak above the published footprint, rewriter never released on the video path. | QIS report C5, C6, C10 | measure, then decide per family |
+| A18 | QIS | Low | No engine outlives the app (exits on stdin EOF or parent gone, polled every 2 s). `fatalError` if the library database fails to open and on a missing LTX weight (hypotheses). | QIS report C11-C17 | — |
 
 Fixed on 2026-12-10 and out of the table: QME cancel during verification and queue saved at the end of a job
 (`16363d4`); QMC unload during a request and cancel escalation (`c722e2b`).
