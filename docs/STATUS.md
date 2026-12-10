@@ -65,8 +65,9 @@ QMC needs all of the following.
   for the user's go. Candidate: Magenta RealTime 3 (out of scope for now).
 
 ### QME — `QuantumMediaEncoder/docs/ROADMAP.md`
-- Open defect: cancelling a Copy video job just before its export starts aborts the app (uncaught AVFoundation
-  exception; measured 2026-12-10, fix in progress). Job warnings are not shown by the GUI (to confirm).
+- Fixed 2026-12-10 (`a8a55d5`): a Copy video job cancelled before its export started aborted the app; job warnings
+  (dropped tracks, dropped alpha) were shown nowhere and are now lines of the Diagnostics log. To check in the
+  running app: the warning lines, and single-instance behaviour.
 - v1 acceptance on a real week of work. v2: watch folders. Later: LUT / log / tone-map, HDR, CLI.
 
 ### Portal, Kit, Publish
