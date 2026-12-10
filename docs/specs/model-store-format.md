@@ -316,7 +316,7 @@ Install of a release:
 ## 4. Store layout
 
 Root = `StoreLocation.resolve()` (QuantumKit): `QP_STORE_ROOT` when set, else
-`~/Library/Application Support/Quantum Suite/Store` until the apps are signed; the App Group container
+`~/Library/Application Support/com.exalandru.common` until the apps are signed; the App Group container
 `<TEAMID>.com.exalandru.common` afterwards (ADR 0001 and its amendment of 2026-12-10).
 
 ```

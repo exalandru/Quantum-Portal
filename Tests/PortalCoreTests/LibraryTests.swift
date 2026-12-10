@@ -110,7 +110,7 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(StoreHost.resolveRoot(environment: [:], home: home).path,
                        StoreLocation.resolve(environment: [:], home: home).path)
         XCTAssertEqual(StoreHost.resolveRoot(environment: [:], home: home).path,
-                       "/tmp/portal-tests-home/Library/Application Support/Quantum Suite/Store")
+                       "/tmp/portal-tests-home/Library/Application Support/com.exalandru.common")
         XCTAssertEqual(StoreHost(root: StoreHost.resolveRoot(environment: ["QP_STORE_ROOT": "/tmp/x"], home: home)).root.path, "/tmp/x")
     }
 }
