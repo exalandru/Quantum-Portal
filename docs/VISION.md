@@ -61,6 +61,12 @@ these decisions are recorded now and executed later, one at a time.
 - **QIS + QFM → Quantum Media Studio** — done 2026-12-10: merged into Quantum Image Studio (name kept), one app and
   one engine for image *and* video generation; QFM retired and archived. Bundle id and icon of QIS unchanged.
   QIS, QVU, QIU and QFM all shared substantial engine code; merging them simplifies the suite.
+- **Speculative decoding (MTP) for the Stylus rewriter in the apps** — deferred 2026-12-10. The Stylus oQ8e build ships
+  Google's Gemma 4 E4B MTP assistant as `language_model.mtp.*` (`model-mtp.safetensors`); the QIS/QMC rewriter loaders
+  leave that shard out and decode without speculation. Measured on one seedance rewrite: Swift engine without MTP
+  78 tok/s; oMLX 54 tok/s without, 74 with MTP, acceptance 35 % (the assistant was trained on stock Gemma, not on
+  Stylus outputs). Worth porting only after retraining the assistant on Stylus outputs, and once real-use latency
+  says a rewrite is too slow; the port needs the MTP head model, the draft/verify loop and KV rollback in Swift.
 - **Under study** (no decision yet):
   - an Image/Text-to-3D-object app, in the style of Tripo;
   - a TTS / voice-cloning app in the style of Eleven Labs — worth building only if it adds
