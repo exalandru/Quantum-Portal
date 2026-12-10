@@ -85,7 +85,7 @@ func buildEntry(modelId: String, variants: [FakeVariant], into transport: Memory
             modelId: modelId, displayName: "Fake \(modelId)", variant: spec.variant, release: 1, origin: .published,
             engine: Engine(family: "fake", formatVersion: 1, predicateVersion: 1),
             quantization: spec.variant == .native ? nil : Quantization(recipe: "r", bits: 6, groupSize: 64, componentPrecision: [:]),
-            provenance: Provenance(sourceRepo: "org/upstream", sourceRevision: testRevision, createdAt: "2026-12-01T00:00:00Z"),
+            provenance: Provenance(sources: [ProvenanceSource(repo: "org/upstream", revision: testRevision)], createdAt: "2026-12-01T00:00:00Z"),
             license: License(id: "fake-license", name: "Fake Research License", acceptance: spec.acceptance,
                              restrictions: ["No commercial use"], label: "Research only", contentFilter: .none),
             source: SourcePin(repo: testRepo, revision: testRevision), requires: Requires(storeClient: 1),

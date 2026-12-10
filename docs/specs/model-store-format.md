@@ -54,8 +54,12 @@ Identifiers:
   },
 
   "provenance": {
-    "sourceRepo": "Lightricks/LTX-2.5",
-    "sourceRevision": "69ecadd4932572caf956135d41cbcdbd697aa442",
+    "sources": [
+      { "repo": "Lightricks/LTX-2.5", "revision": "69ecadd4932572caf956135d41cbcdbd697aa442",
+        "role": "transformer, text_encoder, video_vae, audio_vae, upscaler" },
+      { "repo": "Lightricks/LTX-2.5-Diffusers", "revision": "6c8059af7e66620e0c6bab3237cd591e2fdf61b7",
+        "role": "tokenizer" }
+    ],
     "converter": { "repo": "exalandru/Quantum-Film-Maker", "commit": "<sha>" },
     "createdAt": "2026-12-20T10:00:00Z"
   },
@@ -120,8 +124,17 @@ Identifiers:
   `https://huggingface.co/{source.repo}/resolve/{source.revision}/{remote}`.
 - `license.contentFilter`: `required` | `none` (ADR 0008). When `required`, every output of the
   model MUST pass the suite classifier before display or save.
-- For `local-conversion`, `source` is absent and `provenance` names the upstream repo/revision
-  and the local converter version. Converted files have no `remote`. A component taken from a
+- `provenance.sources` is a **non-empty** array naming EVERY upstream repository the model's bytes
+  come from, each pinned to a commit: `{ "repo": string, "revision": string, "role"?: string }`.
+  `revision` MUST be a 40-character lowercase hex commit sha (never a branch); `role` is free text
+  for the UI and the NOTICE (`"transformer"`, `"style: retroanime"`). Two entries MUST NOT repeat the
+  same `(repo, revision)` pair (the same repo at two revisions is allowed). A model built from one
+  repo has a one-element array. Order is the publisher's; the first entry is the model's main
+  source. The former `sourceRepo` / `sourceRevision` keys are removed: a manifest that has them
+  instead of `sources` is invalid (no alias, no fallback decoding). `provenance.converter` and
+  `provenance.createdAt` are unchanged.
+- For `local-conversion`, `source` is absent and `provenance` names the upstream repos/revisions
+  (`sources`) and the local converter version. Converted files have no `remote`. A component taken from a
   **published** model (ADR 0006) instead carries `"from": {"modelId", "variant", "release"}`
   and the same `path`, `bytes`, `sha256` as in that model's manifest, **without `remote`**. Installing
   such a model first installs the referenced published model+variant (which records its own
@@ -469,8 +482,8 @@ Files under `common/` are uploaded once; each variant's manifest references them
 | QIS component `quantized`, `bits` | `components.<c>.precision` |
 | QFM `keepBF16Kinds` / `storedAt8Kinds` | `quantization.keepBF16` / `componentPrecision` |
 | QFM `tokenizerSource` (local path) | removed (tokenizer is a normal component) |
-| QIS/QFM `sourceRepo`, `sourceRevision` | `provenance.*` |
-| QIU `source{repo,revision,files}` | `provenance.*` (+ upstream hashes kept in the publish log, not the manifest) |
+| QIS/QFM `sourceRepo`, `sourceRevision` | `provenance.sources[0]` (more entries for companion repos) |
+| QIU `source{repo,revision,files}` | `provenance.sources[]` (+ upstream hashes kept in the publish log, not the manifest) |
 | QVU `manifest.json` (`converter`, `mlx_swift`, `numz_commit`, source hashes) | `provenance.converter`; mlx version in the converter commit |
 | QIS `Catalogue.swift` distribution fields (`hfRepoID`, `snapshotRevision`, `requiredFiles`, `downloadSizeBytes`, `licenceName/URL`, `gates`) | catalogue + manifest; capabilities stay in the app |
 
@@ -484,6 +497,8 @@ The per-app formats are removed, not read (no legacy, ADR 0002).
 - Store client tests: interrupted download + resume, bad sha256, two processes installing the
   same model, GC with blobs shared between variants, GC with a live lease, catalogue rollback
   refusal, unknown schema major refusal.
+- `provenance.sources` rules (non-empty, 40-hex revisions, unique `(repo, revision)`, legacy keys refused)
+  are covered by `FormatTests` in QuantumKit and the recipe tests in QuantumPublish.
 - Publish script dry-run on LTX-2.5 q8/q6: `common/` dedup measured (expected ≈ 2.7 GB of
   shared VAE / audio VAE / upscaler / tokenizer, observed on the current local q8/q6).
 
@@ -491,3 +506,11 @@ The per-app formats are removed, not read (no legacy, ADR 0002).
 
 - Manifest signing (beyond HTTPS + sha256 pinning) — deferred (ADR 0003 open question).
 - Team ID for the container name (ADR 0001).
+
+## 10. Changelog
+
+- **2026-12-10** — `provenance.sources[]` replaces `sourceRepo` / `sourceRevision` (§2.1, §2.2, §7). A model built
+  from several upstream repos (e.g. `krea-2-styles`: nine LoRA repos; LTX-2.5: weights repo + tokenizer repo) now names
+  all of them. Breaking, with no alias or fallback: no app that reads store manifests had been published, so the
+  schema identifier stays `quantum-model/1`. Every live manifest is re-emitted with a release bump (QuantumPublish
+  `tools/reemit_manifests.py`).

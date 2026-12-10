@@ -59,7 +59,7 @@ tmp/                       # in-flight downloads
 - engine contract: `formatVersion`, `predicateVersion`, quantization recipe
   (`bits`, `groupSize`, per-kind overrides — today's `keepBF16Kinds`/`storedAt8Kinds`);
 - `minClientVersion` (store client) and the engine format the loader must support;
-- provenance: upstream `sourceRepo`, `sourceRevision`, converter commit;
+- provenance: `sources[]` (every upstream repo with its commit, optional role), converter commit;
 - license: SPDX id or upstream license name, license file blob, acceptance-required flag;
 - `components`: name → files (`path` logical, `bytes`, `sha256`), each component tagged with
   its precision.
