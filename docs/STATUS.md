@@ -92,6 +92,30 @@ QMC needs all of the following.
 | F5 | Medium | ADR 0001 (App Group container) and ADR 0005 (signed install/update) rest on premises that cannot be witnessed before Developer ID; ADR 0010 audit of QIS/QU still open. | ADR status lines | witness in January 2027; no design change expected |
 | F6 | Low | Retired names in live code and data: QU test defaults under `$QUANTUM_DEV_DATA/QIU`, Stylus suite facts, QuantumPublish native recipes citing `qiu-engine`. | `git grep` | sweep, one commit per repository |
 
+### Per-app audit (2026-12-10, code read; nothing was run)
+
+Read from the code by one audit per app; "to witness" means a run is needed to observe it. Full reports:
+`<repo>/build/agents/audit-2026-12-10.md` (untracked).
+
+| # | App | Severity | Finding | Evidence | Direction |
+|---|---|---|---|---|---|
+| A1 | Portal, QU, QMC | High | The store root is `QP_STORE_ROOT`, else the development path `$QUANTUM_DEV_DATA/QuantumStore`, hard-coded in three places. `StoreLocation.appGroup` has no caller. A build given to anyone else has no store. | `PortalCore/StoreHost.swift:6`, QU `QUCore/ModelSource.swift:148`, QMC `QMCCore/ModelSource.swift:233` | one resolver in QuantumKit with a per-user location that works unsigned, App Group when Developer ID exists (ADR 0001) |
+| A2 | QU | High | A video step runs as a one-shot `qu-engine` process with no parent watch, and quitting the app stops only the preview and image engines. After a quit or crash mid-render the step keeps running; on relaunch the job comes back `ready` and a second engine can start on the same files. To witness. | `QU/App.swift:8-10`, `QUEngine/main.swift:193-206` (the `getppid` watch at `:49-75` is `--serve` only), `QUCore/JobStore.swift:40` | parent watch in the one-shot path and stop of the running step at quit |
+| A3 | QME | High | ProRes 4444 / 4444 XQ: the first pixel format tried is `x444`, which has no alpha plane; nothing mentions alpha. The mockup says "alpha kept". To witness with an alpha source. | `QMECore/Recipe.swift:103-109` | alpha-carrying format when the source has alpha, or a stated refusal |
+| A4 | Portal | High (interim, known) | With `requiredTeamID == nil` any validly signed bundle installs, ad-hoc included; trust rests on the GitHub answer that gives URL, digest and size together. No data can lower the check (a code constant). | `PortalCore/AppCatalogue.swift:61`, `AppInstaller.swift:206,237` | set the constant when Developer ID exists (ADR 0005) |
+| A5 | QME | Medium | Cancel and quit are not honoured during the read-back verification of a finished file; quit waits on it without a bound. | QME report C2 | cancel check in the verification loop |
+| A6 | QMC | Medium | `unload` sent while a request runs is answered by an `error` without `id`, which the host takes as the end of the running request; the unload waiter never resumes. Narrow window. | `QMCCore/EngineHost.swift:549` | give the busy answer the unload's identity |
+| A7 | QMC | Medium | No escalation of a stuck request: cancel is one write, no per-request bound; a wedged engine blocks the queue until the app quits. | QMC report C2 | kill and restart the engine after an unanswered cancel |
+| A8 | QU, QMC | Medium | ADR 0010 asks for release under memory pressure; neither app has it (QMC: idle timer and a fixed RAM rule; QU: one image stage holds all its networks). Stages themselves are freed before the next loads. | QU report C-3, QMC report C11 | with the ADR 0010 audit of QIS |
+| A9 | QU | Medium | Video parity tests default to `$QUANTUM_DEV_DATA/QU/goldens`, which does not exist (the goldens are under `$QUANTUM_DEV_DATA/QVU/goldens`): they skip silently. Image tests read `$QUANTUM_DEV_DATA/QIU` and `QIU_*`. | `Tests/SeedVR2MLXTests/TestSupport.swift:69`, `Tests/QUStagesTests/Support.swift:8` | move both folders under `$QUANTUM_DEV_DATA/QU`, rename the variables, run on the GPU |
+| A10 | QMC, QIS | Medium | The Enhance loader, Stylus marker and tokenizer code exist twice and have begun to drift (QIS accepts `stylus-4b` and loads the tokenizer strictly, QMC does neither). | QMC report C13 | F4: one rewriter module in QuantumKit |
+| A11 | Portal | Medium | No sweep of a half-replaced app after a crash; blob relocation holds the store lock for the whole copy; any catalogue failure reads "Offline"; "Verify models" has no UI caller. | Portal report C4, C5, C6, C8 | Portal work lot |
+| A12 | QU | Low | `KandinskyMLX` is reachable from no runtime path; the app refuses Kandinsky stages before a run (track paused). | QU report C-8 | resumes with the K-track |
+
+Sound, as read: QME refuses every unsupported input before writing and cleans `.part` files on cancel, failure,
+quit and at the next launch; QMC's engine ends on app crash, stdin EOF and parent death; `apps.json`, its bundled
+copy, `SuiteApp` and each app's requirements file agree; the store client follows the spec.
+
 Not findings: mlx-swift 0.33.0 / mlx-swift-lm 3.33.0 / swift-transformers 1.4.0 pinned identically in every
 engine; macOS 14 and Swift tools 6.0 everywhere; one store format and one job contract (file maps) across
 QIS, QU and QMC; the Portal stays optional; one `swift-test-guarded.sh` (physical footprint, sees Metal memory)
