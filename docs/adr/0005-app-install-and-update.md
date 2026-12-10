@@ -90,3 +90,7 @@ exalandru.com reads the same `releases/latest` endpoint.
 
 ## References
 - ADR 0001, ADR 0002, ADR 0004; `QuantumVideoUpscaler/tools/make-dmg.sh`.
+
+## Note 2026-12-10
+
+QFM is retired: merged into Quantum Image Studio (one app for image and video, bundle `com.exalandru.qis`, name kept). Mentions of QFM above are history and were not rewritten.

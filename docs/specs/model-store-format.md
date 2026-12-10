@@ -362,7 +362,7 @@ resolved model), since apps may open blob URLs lazily.
 ```json
 { "schema": "quantum-installs/1",
   "requirements": [
-    { "app": "com.exalandru.qfm", "modelId": "ltx-2.5", "variant": "q6", "minRelease": 3 } ],
+    { "app": "com.exalandru.qis", "modelId": "ltx-2.5", "variant": "q6", "minRelease": 3 } ],
   "installed": [
     { "modelId": "ltx-2.5", "variant": "q6", "release": 3, "manifestSha256": "…",
       "origin": "published", "licenseId": "ltx-2-community", "licenseAcceptedAt": "…",

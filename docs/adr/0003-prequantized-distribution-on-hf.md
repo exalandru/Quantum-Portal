@@ -96,3 +96,7 @@ Invariants:
 ## References
 - ADR 0002; `QuantumPublish/docs/research/model-licenses.md` (in progress);
   `QuantumVideoUpscaler/tools/publish-seedvr2-weights.sh`, `seedvr2_model_card.py`.
+
+## Note 2026-12-10
+
+QFM is retired: merged into Quantum Image Studio (one app for image and video, bundle `com.exalandru.qis`, name kept). Mentions of QFM above are history and were not rewritten.

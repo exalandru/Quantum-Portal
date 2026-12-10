@@ -100,3 +100,7 @@ Invariants:
 ## References
 - Manifests under `$QUANTUM_DEV_DATA/{QIS,QFM,QIU,QVU}/models/**`.
 - ADR 0001, ADR 0003, ADR 0004.
+
+## Note 2026-12-10
+
+QFM is retired: merged into Quantum Image Studio (one app for image and video, bundle `com.exalandru.qis`, name kept). Mentions of QFM above are history and were not rewritten.

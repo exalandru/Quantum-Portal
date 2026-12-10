@@ -83,3 +83,7 @@ client; no other model path exists in shipping code.**
 ## References
 - Inventory run 2026-12-05 (this conversation); `Quantum Image Upscaler/src/app/Sources/qiu-smoke/main.swift:41`.
 - ADR 0002 (store layout), ADR 0004 (shared client package).
+
+## Note 2026-12-10
+
+QFM is retired: merged into Quantum Image Studio (one app for image and video, bundle `com.exalandru.qis`, name kept). Mentions of QFM above are history and were not rewritten.

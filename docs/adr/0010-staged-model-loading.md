@@ -38,3 +38,7 @@ Engines already differ:
 - Port inventories (I0) and the model watch state fit per stage, at each offered quantization.
 - Staged loading costs load time on every request when nothing is resident; that cost is reported in
   the inventory next to the peak, so the user can weigh it per model.
+
+## Note 2026-12-10
+
+QFM is retired: merged into Quantum Image Studio (one app for image and video, bundle `com.exalandru.qis`, name kept). Mentions of QFM above are history and were not rewritten.
