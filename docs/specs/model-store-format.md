@@ -298,7 +298,8 @@ pre-releases marked), each release's `body` rendered as GitHub-flavoured Markdow
 
 Install of a release:
 1. Download the `.dmg` (resumable, into the Portal's staging directory), check `size` and the sha256 digest.
-2. `hdiutil attach -nobrowse -readonly -noautoopen` to a private mount point; exactly one `.app` at the
+2. `hdiutil attach -nobrowse -readonly -noautoopen -noverify` to a private mount point (`-noverify`: the sha256 of
+   step 1 already covers the image); exactly one `.app` at the
    image root, else refuse.
 3. Its `CFBundleIdentifier` equals `bundleId`, `CFBundleShortVersionString` equals the tag version, and its
    code signature is valid (`SecStaticCodeCheckValidity`). The Team-ID requirement is a Portal code
@@ -323,7 +324,8 @@ installs.json
 manifests/<modelId>/<variant>/<release>.json      canonical manifest bytes
 blobs/sha256/<hh>/<64 hex>                         mode 0444, immutable
 leases/<pid>-<bundleId>.json                       models in use by a running process
-tmp/<uuid>.part                                    in-flight downloads
+tmp/<sha256>.part (+ <sha256>.part.lock)           in-flight downloads, resumable, one per blob digest
+tmp/<uuid>.part                                    writers of local conversions and of blob relocation
 ```
 
 If the user relocated the blobs (ADR 0001), `blobs/` and `tmp/` live under the relocated root;
@@ -382,8 +384,8 @@ new version to `installs.json.tmp`, `fsync`, then `rename`. Reads take no lock.
 2. If `license.acceptance == click-through` and no `installed` entry of the same `modelId` has the
    same `licenseId` with a `licenseAcceptedAt`, stop and ask (UI). Record `licenseId` and
    `licenseAcceptedAt` on the new entry (a new license id — e.g. a changed upstream license — asks again).
-3. For each file whose blob is missing: download to `tmp/<uuid>.part` (resumable with HTTP
-   Range), hash while writing, check `bytes` + `sha256`, `chmod 0444`, `rename` to its blob path.
+3. For each file whose blob is missing: download to `tmp/<sha256>.part` (resumable with HTTP
+   Range; downloaders of one blob are serialised by a never-deleted `tmp/<sha256>.part.lock`), hash while writing, check `bytes` + `sha256`, `chmod 0444`, `rename` to its blob path.
    A mismatch deletes the part and fails the install; no partial state is published.
 4. Under lock: write the canonical manifest to `manifests/…`, add to `installed`, add the
    caller's requirement.

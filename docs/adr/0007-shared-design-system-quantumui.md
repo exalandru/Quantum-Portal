@@ -39,7 +39,7 @@ CURRENT (measured 2026-12-05 on `src/app/Sources` of each app):
   suite app and the Portal.
 - Contents:
   1. **Tokens**: palette, spacing s1–s5, radii, control heights (32 / 28 / 22), fonts — one
-     `Theme` mirroring a single token file `QuantumUI/tokens.css` that suite mockups `@import`
+     `Theme` mirroring a single token file `QuantumKit/Sources/QuantumUI/Resources/tokens.css` that suite mockups `@import`
      (mockups and code read the same values).
   2. **Components**: the union of both lineages under neutral names — `QButtonStyle`
      (normal / primary / ghost / danger), `QIconButton`, `QTag` (+ styles), `QHeaderLabel`,

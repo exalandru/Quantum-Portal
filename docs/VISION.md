@@ -81,7 +81,7 @@ Each of these becomes an ADR (or a set of briefs) when its implementation starts
 | Repository | Owns |
 |---|---|
 | `Quantum Portal` (this one) | the Portal app; suite-wide ADRs (`docs/adr/`) and the store format spec (`docs/specs/`) |
-| `QuantumKit` | shared Swift packages: `QuantumStore` (store client, manifest types), `QuantumUI` |
+| `QuantumKit` | shared Swift packages: `QuantumStore` (store client, manifest types), `QuantumUI` (design system), `QuantumModels` (in-app Models sheet, `SuiteApp`) |
 | `QuantumPublish` | publication to Hugging Face: tooling, per-model recipes, the distribution registry (`docs/models.md`), the license audit (`docs/research/model-licenses.md`), publication plans |
 | `QuantumStylus` | Stylus 4B, the in-house prompt rewriter: data, training, evaluation (published through QuantumPublish) |
 | the apps (QIS, QU, QMC, QME, …) | each app and its engine; they read the shared store through QuantumKit |
