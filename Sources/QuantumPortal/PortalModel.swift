@@ -73,7 +73,7 @@ final class PortalModel {
     private(set) var breakdown = StorageBreakdown()
     private(set) var volume = VolumeInfo(name: nil, freeBytes: nil)
     private(set) var storeAvailable = false
-    private(set) var offline = false
+    private(set) var catalogueFailure: CatalogueFailure?   // nil: the last refresh succeeded
     private(set) var refreshing = false
     private(set) var lastChecked: Date?
     private(set) var loadError: String?
@@ -95,6 +95,7 @@ final class PortalModel {
     @ObservationIgnored private let tokenCache = HFTokenCache()
     @ObservationIgnored private let locator: any AppLocator = WorkspaceAppLocator()
     @ObservationIgnored private var started = false
+    @ObservationIgnored private var installSweepDone = false   // installs start only after the launch sweep
     @ObservationIgnored private let releaseClient = ReleaseClient(userAgent: PortalModel.version)
     @ObservationIgnored private var justInstalled: [String: InstalledApp] = [:]   // by bundle id, until Launch Services catches up
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
@@ -324,6 +325,7 @@ final class PortalModel {
         started = true
         loadToken()
         do { apps = try AppsCatalogue.bundled() } catch { loadError = "apps.json: \(error)" }
+        sweepInterruptedInstalls()
         do {
             try await host.open()
             catalogue = try await host.cachedCatalogue()
@@ -350,10 +352,10 @@ final class PortalModel {
             #if DEBUG
             debugCategorize()
             #endif
-            offline = false
+            catalogueFailure = nil
             lastChecked = Date()
         } catch {
-            offline = true   // keep the cached catalogue
+            catalogueFailure = CatalogueFailure.classify(error)   // keep the cached catalogue
             record(ActivityEntry(kind: .catalogueRefresh, result: .failed, title: ActivityText.catalogueFailed,
                                  error: OperationCenter.message(error)))
         }
@@ -382,6 +384,21 @@ final class PortalModel {
         let current = installs
         installedBlobs = await Task.detached { InstalledBlobs.load(layout: layout, installs: current) }.value
         rebuild()
+    }
+
+    /// Once per launch, before `requestInstall` can start a job: puts back an app bundle a crashed install had set
+    /// aside, removes its staging directory and detaches its stale mounts. Covers every directory an install can target.
+    private func sweepInterruptedInstalls() {
+        var directories = [URL(fileURLWithPath: "/Applications", isDirectory: true),
+                           URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Applications", isDirectory: true)]
+        for app in apps?.apps ?? [] {
+            if let found = locator.locate(bundleId: app.bundleId) { directories.append(found.url.deletingLastPathComponent()) }
+        }
+        let installer = appOps.installer
+        let report = InterruptedInstallSweep.run(applicationDirectories: directories, stagingRoot: installer.stagingRoot,
+                                                 files: installer.files, mounter: installer.mounter)
+        for failure in report.failures { NSLog("Quantum Portal: install sweep: %@", failure) }
+        installSweepDone = true
     }
 
     private func rebuild() {
@@ -414,7 +431,7 @@ final class PortalModel {
 
     /// Get / Update from the hero. A running app is asked to quit first.
     func requestInstall(_ row: AppRow) {
-        guard let release = row.release, !appOps.isBusy(row.id) else { return }
+        guard installSweepDone, let release = row.release, !appOps.isBusy(row.id) else { return }
         guard row.entry.bundleId != Bundle.main.bundleIdentifier else {
             notice = Notice(style: .info, text: "Quantum Portal does not update itself yet. Version \(release.version) is available on GitHub.")
             return

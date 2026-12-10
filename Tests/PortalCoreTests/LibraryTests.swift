@@ -106,6 +106,11 @@ final class LibraryTests: XCTestCase {
 
     func testStoreRootResolution() {
         XCTAssertEqual(StoreHost.resolveRoot(environment: ["QP_STORE_ROOT": "/tmp/x"]).path, "/tmp/x")
-        XCTAssertEqual(StoreHost.resolveRoot(environment: [:]).path, "$QUANTUM_DEV_DATA/QuantumStore")
+        let home = URL(fileURLWithPath: "/tmp/portal-tests-home", isDirectory: true)
+        XCTAssertEqual(StoreHost.resolveRoot(environment: [:], home: home).path,
+                       StoreLocation.resolve(environment: [:], home: home).path)
+        XCTAssertEqual(StoreHost.resolveRoot(environment: [:], home: home).path,
+                       "/tmp/portal-tests-home/Library/Application Support/Quantum Suite/Store")
+        XCTAssertEqual(StoreHost(root: StoreHost.resolveRoot(environment: ["QP_STORE_ROOT": "/tmp/x"], home: home)).root.path, "/tmp/x")
     }
 }

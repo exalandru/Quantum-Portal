@@ -1,18 +1,16 @@
 import Foundation
 import QuantumStore
 
-/// Opens the shared model store at `QP_STORE_ROOT` or the dev root (plan D6). Never the App Group.
+/// Opens the shared model store at the root `StoreLocation.resolve()` names (`QP_STORE_ROOT`, else the
+/// per-user location). Never the App Group.
 public final class StoreHost: Sendable {
-    public static let defaultRoot = URL(fileURLWithPath: "$QUANTUM_DEV_DATA/QuantumStore", isDirectory: true)
-
     public let root: URL
     public let store: ModelStore
 
-    public static func resolveRoot(environment: [String: String] = ProcessInfo.processInfo.environment) -> URL {
-        if let path = environment["QP_STORE_ROOT"], !path.isEmpty {
-            return URL(fileURLWithPath: path, isDirectory: true)
-        }
-        return defaultRoot
+    /// The root a process started with `environment` uses. `home` is injectable so tests never read the real Library.
+    public static func resolveRoot(environment: [String: String] = ProcessInfo.processInfo.environment,
+                                   home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
+        StoreLocation.resolve(environment: environment, home: home)
     }
 
     public init(root: URL = StoreHost.resolveRoot()) {

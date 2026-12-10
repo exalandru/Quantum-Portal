@@ -101,7 +101,7 @@ struct SettingsSheet: View {
             line("Last refresh", portal.lastChecked.map { $0.formatted(date: .abbreviated, time: .standard) } ?? "Not yet this session (cached copy in use)", mono: false)
             line("Sequence", portal.catalogue.map { "\($0.sequence)" } ?? "\u{2014}")
             HStack {
-                if portal.offline { QTag("Offline", style: .warn, icon: "wifi.slash") }
+                if let failure = portal.catalogueFailure { QTag(failure.tagText, style: .warn, icon: failure == .offline ? "wifi.slash" : "exclamationmark.triangle") }
                 Spacer(minLength: 0)
                 Button { Task { await portal.refresh() } } label: { QButtonLabel(symbol: "arrow.clockwise", title: "Refresh now") }
                     .buttonStyle(QButtonStyle()).disabled(portal.refreshing)

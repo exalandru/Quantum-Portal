@@ -1,4 +1,4 @@
-// Real-network acceptance of P2 against $QUANTUM_DEV_DATA/QuantumStore. Usage: PortalIntegration <1|2|3|4|status>
+// Real-network acceptance of P2 against the store named by QP_STORE_ROOT (required). Usage: PortalIntegration <1|2|3|4|status>
 // 1 realesrgan-x4plus for qis (+ qu)   2 seedvr2-3b q4 for qu, cancel at ~30 %, Get again (resume)
 // 3 verify(), switch seedvr2-3b q4 → q6   4 remove seedvr2-3b
 import AppKit
@@ -27,7 +27,12 @@ final class Log: BlobTransport, @unchecked Sendable {
 
 final class Box: @unchecked Sendable { var task: Task<Void, Never>?; var cancelled = false }
 
-let root = StoreHost.resolveRoot()   // QP_STORE_ROOT or the dev store
+// The scenarios install and delete models: they run only against a store named explicitly, never the per-user default.
+guard let explicitRoot = ProcessInfo.processInfo.environment[StoreLocation.environmentKey], !explicitRoot.isEmpty else {
+    FileHandle.standardError.write(Data("PortalIntegration needs \(StoreLocation.environmentKey) set to a scratch store; it never uses the default store.\n".utf8))
+    exit(2)
+}
+let root = StoreLocation.resolve()
 let store = ModelStore(layout: StoreLayout(root: root), bundleId: "com.exalandru.portal.integration")
 let apps = try AppsCatalogue.bundled()
 let transport = Log()
@@ -91,7 +96,7 @@ case "refresh":
     log("catalogue sequence \(c.sequence), \(c.models.count) models")
 
 case "bench":
-    // P3 throughput witness: run with QP_STORE_ROOT=$QUANTUM_DEV_DATA/QuantumStore-bench (fresh store, deleted afterwards).
+    // P3 throughput witness: run with QP_STORE_ROOT=/Volumes/Media/QuantumStore-bench (fresh store, deleted afterwards).
     let c = try await CatalogueClient().refresh(store: store, transport: transport)
     log("catalogue sequence \(c.sequence)")
     let e = try await entry("seedvr2-3b")

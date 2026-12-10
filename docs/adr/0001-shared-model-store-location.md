@@ -77,6 +77,26 @@ client; no other model path exists in shipping code.**
 - Grep gate in each app's CI: no `Application Support/com.exalandru.*/models` and no
   `$QUANTUM_DEV_DATA` in non-test sources.
 
+## Amendment 2026-12-10 — interim per-user root until the apps are signed (user decision)
+
+Observed (audit of 2026-12-10): no build is signed with a Developer ID, so no app can hold the App Group
+entitlement, and the Portal, QU and QMC each resolved the store to `QP_STORE_ROOT`, else the development path
+`$QUANTUM_DEV_DATA/QuantumStore`. A build given to anyone else had no store.
+
+Decision: until the Developer ID exists, the store root is
+`~/Library/Application Support/Quantum Suite/Store`, or the path in `QP_STORE_ROOT` when it is set. One function
+decides it for every suite process: `StoreLocation.resolve()` in QuantumKit (`QuantumStore/Disk/StoreLocation.swift`).
+No source file of the Portal or QuantumKit names a `/Volumes` path. The decision above (App Group container) is
+unchanged as the target; the resolver is the single place that changes when the apps are signed, and how an existing
+per-user store moves into the container is decided then.
+
+Not sandbox-compatible: a sandboxed app cannot read this location. No suite app is sandboxed today.
+
+State: the Portal uses the resolver (2026-12-10). QU, QMC and QIS still carry their own copy of the old rule and
+adopt the resolver next. A store opened through a symlinked root is the same store (witness:
+`StoreLocationTests.storeThroughSymlinkIsTheSameStore`), which lets a development machine keep its store on another
+volume during the transition.
+
 ## Open questions
 - Team ID of the account that will notarize (the personal team vs another).
 

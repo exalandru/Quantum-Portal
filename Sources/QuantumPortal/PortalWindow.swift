@@ -40,7 +40,7 @@ struct PortalToolbar: View {
                 QSegItem(id: PortalSection.activity, label: "Activity", count: model.runningCount > 0 ? model.runningCount : nil),
             ], selected: model.section) { model.section = $0 }
             Spacer(minLength: 0)
-            if model.offline { QTag("Offline", style: .warn, icon: "wifi.slash") }
+            if let failure = model.catalogueFailure { QTag(failure.tagText, style: .warn, icon: failure == .offline ? "wifi.slash" : "exclamationmark.triangle") }
             QTag(model.machine, icon: "cpu")
             Button { Task { await model.refresh() } } label: {
                 QButtonLabel(symbol: "arrow.clockwise", title: "Check for Updates")
