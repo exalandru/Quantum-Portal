@@ -1,7 +1,7 @@
 # ADR 0008 — License-required content filtering runs locally, per model
 
 ## Status
-Accepted; amended 2026-12-05 before any implementation (Amendment 1); Amendment 2 (2026-12-11) adds a second, unrelated check to the same module and changes nothing above it.
+Accepted; amended 2026-12-05 before any implementation (Amendment 1); Amendment 2 (2026-12-11) adds a second, unrelated check to the same module and changes nothing above it; Amendment 3 (2026-12-11) makes the filter on by default for every model, switchable off except for licence-required models.
 
 ## Context
 - Krea 2 Community License §4.2: "You must implement reasonable and appropriate Content Filter
@@ -114,6 +114,25 @@ installed, not installed or a custom folder; an ordinary request is rewritten as
 adult and child-only requests pass).
 
 Known limits (the guard layer 1 is a keyword list): implied ages, languages outside terms.json and pretexts are for layer 2.
+
+## Amendment 3 (2026-12-11, owner decision): on by default for every model, switchable off except where a licence requires it
+
+Replaces "Models without the flag are never filtered" (Decision, Amendment 1):
+- The content filter runs on the outputs of **every** image and video model of the suite apps, **on by default**.
+- A user setting (per app, Settings) turns it off for models whose manifest says `contentFilter: none`.
+- For models whose manifest says `contentFilter: required` (Krea 2, FLUX.3 klein, and any model the licence check adds),
+  the filter stays on whatever the setting says; Amendment 1's per-image "Show anyway" and Debug bypass are unchanged.
+- The release gate of Amendment 1 (false-positive benchmark, maximum rate agreed with the owner) now matters for every
+  user, not only for the `required` models.
+
+Invariants (replacing the first two):
+- **In release builds, no output of a `required` model is displayed unblurred or saved unless it passed the classifier or
+  the user chose "Show anyway" for that image.**
+- **With the default setting, the same holds for every model.** Only an explicit user choice in Settings turns the filter
+  off, and never for a `required` model.
+
+Open (benchmark lot, `QuantumPortal/.hermes/decisions/2026-12-11/11-filtre-contenu.md`): classifier, threshold, whether the
+upscaler app (QU), which processes the user's own images, is in scope.
 
 ## Consequences
 - + Compliance for Krea 2 and FLUX.3 without a server.
