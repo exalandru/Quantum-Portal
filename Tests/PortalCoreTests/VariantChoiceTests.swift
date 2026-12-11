@@ -43,3 +43,45 @@ final class VariantChoiceTests: XCTestCase {
         XCTAssertFalse(card(entry("m", ["q8": 30, "q4": 18]), apps(default: .q8), installed: [inst]).offersVariantChoice)
     }
 }
+
+final class RemovableModelTests: XCTestCase {
+    func app(_ id: String, _ name: String, optional: Bool?) -> AppEntry {
+        AppEntry(appId: id, bundleId: "com.exalandru.\(id)", displayName: name, summary: "", githubRepo: "R",
+                 requirements: optional.map { [AppRequirement(modelId: "m", minRelease: 1, defaultVariant: .q8, optional: $0)] } ?? [])
+    }
+    func card(_ apps: [AppEntry], installedIds: Set<String>) -> (ModelCard, AppsCatalogue) {
+        let e = CatalogueEntry(modelId: "m", displayName: "m", origin: .published, license: CatalogueLicense(id: "l", acceptance: .none),
+                               release: 1, variants: ["q8": CatalogueVariant(manifest: nil, totalBytes: 1, estimatedBytes: nil)])
+        let a = AppsCatalogue(sequence: 1, generatedAt: "t", apps: apps)
+        let c = ModelsLibrary.cards(catalogue: Catalogue(sequence: 1, generatedAt: "t", models: [e]), apps: a,
+                                    installs: Installs(requirements: [], installed: []), installed: [], installedAppIds: installedIds)[0]
+        return (c, a)
+    }
+    func testOptionalOnlyIsRemovable() {
+        let (c, a) = card([app("qis", "Quantum Image Studio", optional: true)], installedIds: ["qis"])
+        XCTAssertTrue(c.isRemovable(apps: a))
+        XCTAssertEqual(c.removeHelp(apps: a), "Remove\u{2026}")
+        XCTAssertEqual(c.whyLine(apps: a), "Used by Quantum Image Studio \u{00B7} optional")
+    }
+    func testAnyRequiredLocks() {
+        let (c, a) = card([app("qis", "Quantum Image Studio", optional: false), app("qmc", "Quantum Music Composer", optional: true)],
+                          installedIds: ["qis", "qmc"])
+        XCTAssertFalse(c.isRemovable(apps: a))
+        XCTAssertEqual(c.requiredBy(apps: a), ["Quantum Image Studio"])
+        XCTAssertEqual(c.removeHelp(apps: a), "Needed by Quantum Image Studio \u{00B7} removed with the app")
+        XCTAssertEqual(c.whyLine(apps: a), "Needed by Quantum Image Studio \u{00B7} removed with the app")
+    }
+    func testRequiredByUninstalledAppDoesNotLock() {
+        let (c, a) = card([app("qis", "Quantum Image Studio", optional: false)], installedIds: [])
+        XCTAssertTrue(c.isRemovable(apps: a))
+    }
+    func testNotListedIsRemovable() {
+        let (c, a) = card([app("qme", "Quantum Media Encoder", optional: nil)], installedIds: ["qme"])
+        XCTAssertTrue(c.isRemovable(apps: a))
+        XCTAssertEqual(c.whyLine(apps: a), "No installed app needs it.")
+    }
+    func testTwoRequiredAppsTooltip() {
+        let (c, a) = card([app("a", "A", optional: false), app("b", "B", optional: false)], installedIds: ["a", "b"])
+        XCTAssertEqual(c.removeHelp(apps: a), "Needed by A and B \u{00B7} removed with the app")
+    }
+}

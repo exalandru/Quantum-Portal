@@ -257,12 +257,7 @@ struct ModelCardView: View {
 
     var licenseLabel: String { card.entry.license.label ?? card.entry.license.name ?? card.entry.license.id }
 
-    var why: String {
-        let names = card.neededBy.map { portal.appName($0) }
-        guard !names.isEmpty else { return "No installed app needs it." }
-        let list = ModelsView.sentenceList(names)
-        return "Needed by \(list) \u{00B7} removed automatically with the last app that uses it."
-    }
+    var why: String { card.whyLine(apps: portal.apps) }
 
     var defaultVariant: Variant { card.recommendedVariant(apps: portal.apps) }
 
@@ -276,9 +271,9 @@ struct ModelCardView: View {
                                 changing.toggle(); pick = nil
                             }
                         }
-                        // Mockup contract: a model an installed app needs is removed with that app, not from here.
-                        OverlayButton(symbol: "trash", help: card.neededBy.isEmpty ? "Remove\u{2026}" : "Needed by an installed app",
-                                      enabled: card.neededBy.isEmpty) { portal.requestRemove(modelId: card.modelId) }
+                        // Optional models are removable here; one an installed app requires goes with that app.
+                        OverlayButton(symbol: "trash", help: card.removeHelp(apps: portal.apps),
+                                      enabled: card.isRemovable(apps: portal.apps)) { portal.requestRemove(modelId: card.modelId) }
                         OverlayButton(symbol: "doc.text", help: "License") { portal.showLicense(card) }
                     }
                 } else if card.downloadingElsewhere != nil {

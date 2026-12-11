@@ -64,6 +64,30 @@ public struct ModelCard: Sendable, Hashable, Identifiable {
     public static let pickable: [Variant] = [.q8, .q6, .q4]
     /// A not-installed model with more than one quantization asks which one before Get; anything else is one click.
     public var offersVariantChoice: Bool { !isInstalled && ModelCard.pickable.filter { size(of: $0) != nil }.count > 1 }
+    /// Display names of the installed apps whose requirement row for this model is NOT optional (apps.json order).
+    public func requiredBy(apps: AppsCatalogue?) -> [String] {
+        (apps?.apps ?? []).filter { a in
+            neededBy.contains(a.appId) && a.requirements.contains { $0.modelId == modelId && !$0.optional }
+        }.map(\.displayName)
+    }
+    /// Removable from Portal unless an installed app lists the model as required (optional-only or unlisted = removable).
+    public func isRemovable(apps: AppsCatalogue?) -> Bool { requiredBy(apps: apps).isEmpty }
+    /// Trash button help: "Remove…", or why it is locked.
+    public func removeHelp(apps: AppsCatalogue?) -> String {
+        let names = requiredBy(apps: apps)
+        return names.isEmpty ? "Remove\u{2026}" : "Needed by \(ModelCard.list(names)) \u{00B7} removed with the app"
+    }
+    /// The card's 'why' line for an installed model.
+    public func whyLine(apps: AppsCatalogue?) -> String {
+        let used = neededBy.compactMap { id in apps?.apps.first { $0.appId == id }?.displayName }
+        guard !used.isEmpty else { return "No installed app needs it." }
+        let required = requiredBy(apps: apps)
+        if required.isEmpty { return "Used by \(ModelCard.list(used)) \u{00B7} optional" }
+        return "Needed by \(ModelCard.list(required)) \u{00B7} removed with the app"
+    }
+    static func list(_ n: [String]) -> String {
+        n.count <= 1 ? (n.first ?? "") : n.dropLast().joined(separator: ", ") + " and " + n.last!
+    }
     /// The ★ variant: the first app requirement default for this model that the catalogue offers, else the first listed.
     public func recommendedVariant(apps: AppsCatalogue?) -> Variant {
         for a in apps?.apps ?? [] {

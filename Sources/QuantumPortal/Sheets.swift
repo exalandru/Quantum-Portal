@@ -199,7 +199,7 @@ struct RemoveSheet: View {
                 QBanner(style: plan.appNames.isEmpty ? .info : .warn) {
                     VStack(alignment: .leading, spacing: Theme.s1) {
                         Text(plan.usageSentence).fontWeight(.semibold).foregroundStyle(Theme.text)
-                        Text("They will download it again when they need it. Files that other installed models share are kept.")
+                        Text((plan.appNames.isEmpty ? "" : (plan.appNames.count == 1 ? "\(plan.appNames[0]) will offer to download it again when you use it. " : "\(plan.appNames.dropLast().joined(separator: ", ")) and \(plan.appNames.last!) will offer to download it again when you use it. ")) + "Files that other installed models share are kept.")
                     }
                 }
                 HStack(spacing: Theme.s2) {
