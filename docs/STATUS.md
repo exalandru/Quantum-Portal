@@ -21,7 +21,6 @@ release. "Proven" below means a named test or measurement that ran; "not proven"
 | Delete `$QUANTUM_DEV_DATA/QIU` (13 GB): no repository reads it any more; holds the old venv and reference clones | `QuantumUpscaler/build/agents/n-g5/REPORT.md` item 1 |
 | Delete `$QUANTUM_DEV_DATA/QVU` (18 GB) after looking for his own media in `clips/`, `verify/`, `jobs/` (not inspected); the goldens the tests use were copied to `$QUANTUM_DEV_DATA/QU` | same |
 | Delete `$QUANTUM_DEV_DATA/QFM` (7 GB): no repository reads it any more since QIS `1be0677` (LTX goldens, VAEs and tokenizer cloned to `$QUANTUM_DEV_DATA/QIS`); what stays unread in it: the rest of `ref/LTX-2.5-Diffusers`, the IC-LoRA folder (312 MB), `backup` (96 MB) | `QuantumImageStudio/build/agents/n-c6/REPORT.md` |
-| Kandinsky in QU: continue, pause or drop. The only ported part faults the GPU intermittently and the cause is not found; every further step is heavier 3D convolution of the same kind | `QuantumUpscaler/build/agents/n-g7/REPORT.md` |
 | LTX upscaler in QU: which model is meant (the 1 GB latent x2 upsampler of LTX-2.5, which QIS already ports, or the IC-LoRA pixel upscaler), then a 2.5 GB download for a comparison against SeedVR2 | `QuantumUpscaler/build/agents/n-g7/LTX-UPSCALER-PROPOSAL.md` |
 | Ideogram 4.6 in the registry: `QuantumPublish/docs/models.md` says "published" while the live catalogue has no `ideogram-4.6` and its repository answers 401 (private or absent): which is true | catalogue sequence 20 |
 | Rewriter shared in QuantumKit: not done. App-side common code is 55 of 283 lines; the nine differences are in the two engines, which cannot link `QuantumModels` (SwiftUI). Sharing needs a Foundation-only Kit product and two calls: tokenizer load strictness / class guard, and the accepted model ids (QIS accepts `stylus-4b`, QMC does not) | `QuantumKit/build/agents/n-c7/REPORT.md` |
@@ -162,8 +161,8 @@ of the following.
   `TestSupport`). `42916d3`: weights through the store, goldens under `QU_GOLDENS` (default `$QUANTUM_DEV_DATA/QU/goldens`),
   upstream checkpoints under `QU_WEIGHTS`. About 160 engine tests ran, 0 skipped, 0 failed, one class at a time: DRCT, VOSR
   (key tables, VAE, DINOv2, pipeline, fp16 production test), image stages (28), QUStages (Hone, final, media I/O, stabilise,
-  DIS, ops), SeedVR2 (15 classes, 7B Sharp parity, VAE pipeline). Kandinsky test classes still skip (their golden folders do
-  not exist). The app suite: 235 tests, 0 failures.
+  DIS, ops), SeedVR2 (15 classes, 7B Sharp parity, VAE pipeline).
+  The app suite: 235 tests, 0 failures.
 - **No repository code reads `$QUANTUM_DEV_DATA/QIU` or `$QUANTUM_DEV_DATA/QVU`** (`git grep` finds only the format file name
   `qiu-model.json`, which is an on-disk manifest name).
 - **SeedVR2 3B parity** (`1c88442`): the failure (full forward 0.35 against a bound of 0.06) was a golden defect. The golden
@@ -184,11 +183,7 @@ of the following.
   to 2048 px, quit in the SeedVR2 stage) the engine was gone 0.33 s after the host quit; after a SIGKILL of the host the engine
   ended 1.23 s later. Not proven: the real `AppDelegate` quit, the preview-lane stop, and the crash case with several long
   tiles (up to 120 s by design).
-- Kandinsky: only the K-VAE decoder is ported (K1). Its numerics are proven against a fresh fp32 CPU reference of the official
-  class (6e-7 relative L2), but the decode raises an intermittent Metal "GPU Hang Error": 14 faults in 60 runs (512x768: 12 in
-  35; 256x384: 2 in 12; 128x192: 0 in 13), peak memory 18-21 GB, not cured by `MLX_CONV_WINOGRAD=0` nor by clearing the cache.
-  Cause not established. K2-K5 not started. The original goldens and pinned reference are gone from this machine; the pinned
-  weights were downloaded again (17 GB, `$QUANTUM_DEV_DATA/QU/spike-kandinsky/model`). Report: `QuantumUpscaler/build/agents/n-g7/REPORT.md`.
+- Kandinsky: abandoned 2026-12-11 (owner decision; the K-VAE decode raised intermittent Metal GPU hang errors). Port removed from QU.
 - LTX-2.5 spatial upscaler as a stage: proposal only (`QuantumUpscaler/build/agents/n-g7/LTX-UPSCALER-PROPOSAL.md`); nothing run.
 - Not proven: Hone, DRCT and VOSR against an independent reference (their goldens are frozen files). Backlog from QIU: anime
   profile, alpha upscaling, face restoration.
@@ -270,10 +265,10 @@ One audit per app, read from the code; "state" is the situation now. Full report
 | A3 | QME | High | ProRes 4444 / 4444 XQ drop the source alpha (measured: source `Depth=32`, output `Depth=24`, candidate `x444`) | **Warned only** (`16363d4`: named in the job warnings). The mockup still says "alpha kept". Decision pending | carry alpha, or correct the mockup |
 | A4 | Portal | High (interim, known) | With `requiredTeamID == nil` any validly signed bundle installs, ad-hoc included; trust rests on the GitHub answer that gives URL, digest and size together | **Open** (`PortalCore/AppCatalogue.swift:61`, `AppInstaller.swift:206,237`) | set the constant when Developer ID exists (ADR 0005) |
 | A8 | QU, QMC | Medium | ADR 0010 asks for release under memory pressure; neither app has it (QMC: idle timer and a fixed RAM rule; QU: one image stage holds all its networks) | **Open** | with the ADR 0010 audit of QIS |
-| A9 | QU | Medium | Parity tests defaulted to folders that do not exist and skipped silently; image tests read `$QUANTUM_DEV_DATA/QIU` | **Fixed** `42916d3`, `614f871`. Kandinsky tests still point at absent folders and skip with a message | — |
+| A9 | QU | Medium | Parity tests defaulted to folders that do not exist and skipped silently; image tests read `$QUANTUM_DEV_DATA/QIU` | **Fixed** `42916d3`, `614f871`. | — |
 | A10 | QMC, QIS | Medium | The Enhance loader, Stylus marker and tokenizer code exist twice and have drifted (QIS accepts `stylus-4b` and loads the tokenizer strictly, QMC does neither) | **Open** (shared rewriter in Kit not started) | F4 |
 | A11 | Portal | Medium | Blob relocation holds the store lock for the whole copy; "Verify models" has no UI caller | **Open** (spec amendment; mockup). Fixed earlier, `180b63d`: launch sweep of an interrupted app install, refused catalogues not shown as "Offline", single instance | spec amendment; mockup |
-| A12 | QU | Low | `KandinskyMLX` is reachable from no runtime path; the app refuses Kandinsky stages before a run | **Open**; Kandinsky stopped on a GPU fault, decision pending | resumes with the K-track |
+| A12 | QU | Low | `KandinskyMLX` is reachable from no runtime path | **Fixed**: Kandinsky abandoned, port removed | — |
 | A13 | QIS | Medium | No watchdog and no cancel escalation: an engine that stops answering stalls the queue | **Fixed** `b694d10` (against the fake engine only) | — |
 | A14 | QIS | Medium | At relaunch every queued job was marked failed | **Fixed** `b694d10` per the owner's decision: waiting jobs return, queue paused, interrupted job first | — |
 | A15 | QIS | Medium | Real-weight image parity tests skip silently: their snapshot path no longer exists | **Fixed** `1be0677`: published weights resolve through the store, a skip names the family, the missing path and its variable, and `QIS_REQUIRE_WEIGHTS` / `make test-engine-real FAMILY=` make a missing prerequisite fail. Runnable today: Ideogram 4.6 only (17 parity tests executed in strict mode); every other family needs its model reinstalled, and the store-based paths have never run against a real QIS model | reinstall the models, run each family in strict mode |
