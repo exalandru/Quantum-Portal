@@ -31,6 +31,8 @@ which app needs which model, and lets you move the whole store to an external dr
 - **Optional**: every app works without the Portal. The Portal is a convenient manager on top of the same store; an app
   can install its own models from its **Models…** sheet.
 
+![The Apps view: the suite's apps with their installed versions, and the models Quantum Image Studio uses](assets/screenshots/apps.png)
+
 ![The Upscalers section of the Models view](assets/screenshots/models-upscalers.png)
 
 ## The apps
