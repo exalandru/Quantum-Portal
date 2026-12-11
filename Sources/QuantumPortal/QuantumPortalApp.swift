@@ -98,13 +98,19 @@ final class PortalAppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let running = model.runningCount
         guard running > 0 else { return .terminateNow }
+        let downloading = model.ops.activeCount > 0
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = running == 1 ? "An operation is in progress" : "\(running) operations are in progress"
-        alert.informativeText = "Quitting stops them. Model downloads resume where they stopped the next time you get them."
-        alert.addButton(withTitle: "Keep Working")
-        alert.addButton(withTitle: "Quit Anyway")
-        if alert.runModal() == .alertSecondButtonReturn { return .terminateNow }
+        alert.messageText = downloading ? "A model is downloading" : (running == 1 ? "An operation is in progress" : "\(running) operations are in progress")
+        alert.informativeText = downloading
+            ? "Quitting pauses it; it resumes next time (the part already downloaded is kept). Other operations in progress are stopped."
+            : "Quitting stops it."
+        alert.addButton(withTitle: "Quit")
+        alert.addButton(withTitle: downloading ? "Keep downloading" : "Keep Working")
+        if alert.runModal() == .alertFirstButtonReturn {
+            if downloading { model.recordPausedDownloads() }
+            return .terminateNow
+        }
         // The window may already be closed (close button): bring it back so the work stays visible.
         if !hasVisibleMainWindow(sender) { openMainWindow?() }
         return .terminateCancel

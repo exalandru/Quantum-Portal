@@ -365,6 +365,8 @@ struct ModelRowView: View {
                 .buttonStyle(QButtonStyle())
                 rowMenu
             }
+        case .notInstalled where model.downloadingElsewhere != nil:
+            QTag("Downloading in \(portal.downloaderName(model.downloadingElsewhere!))…", style: .acc, icon: "arrow.down")
         case .notInstalled:
             Button { portal.get(model, variant: shown, for: app) } label: {
                 QButtonLabel(symbol: "arrow.down.to.line", title: model.clickThrough ? "Get\u{2026}" : "Get")

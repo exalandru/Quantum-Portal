@@ -202,6 +202,7 @@ struct ModelCardView: View {
             }
             QFlowLayout(spacing: Theme.s1) {
                 if let v = card.installedVariant { QTag(card.isFixed ? "installed" : v.rawValue, style: .live, mono: true) }
+                else if let d = card.downloadingElsewhere, operation == nil { QTag("Downloading in \(portal.downloaderName(d))…", style: .acc, icon: "arrow.down") }
                 else { QTag("Not installed") }
                 QTag(licenseLabel, style: card.entry.license.acceptance == .clickThrough ? .warn : .plain, icon: "doc.text")
                 if card.entry.origin == .localConversion { QTag("Converted on this Mac", style: .warn) }
@@ -223,6 +224,14 @@ struct ModelCardView: View {
             if let operation {
                 OperationStrip(key: operation.key, state: operation.state,
                                onCancel: { portal.ops.cancel(operation.key) }, onRetry: { portal.ops.retry(operation.key) })
+            } else if let d = card.downloadingElsewhere, !card.isInstalled {
+                HStack(spacing: Theme.s2) {
+                    QProgressBar(fraction: d.fraction)
+                    Text("\(d.variant.rawValue) · \(Library.formatBytes(d.bytesDone)) of \(Library.formatBytes(d.bytesTotal))")
+                        .font(Theme.mono).foregroundStyle(Theme.muted)
+                }
+                Text("\(portal.downloaderName(d)) is downloading it; it shows as installed here when that finishes. Nothing is downloaded twice.")
+                    .font(Theme.fontXS()).foregroundStyle(Theme.faint)
             } else if card.isInstalled {
                 Text(why).font(Theme.fontXS()).foregroundStyle(Theme.faint)
                 if changing { changeRow }
@@ -272,6 +281,8 @@ struct ModelCardView: View {
                                       enabled: card.neededBy.isEmpty) { portal.requestRemove(modelId: card.modelId) }
                         OverlayButton(symbol: "doc.text", help: "License") { portal.showLicense(card) }
                     }
+                } else if card.downloadingElsewhere != nil {
+                    OverlayButton(symbol: "doc.text", help: "License") { portal.showLicense(card) }
                 } else {
                     let v = defaultVariant
                     OverlayButton(symbol: "arrow.down.to.line", title: "Get", accent: true,

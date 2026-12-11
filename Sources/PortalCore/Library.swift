@@ -34,6 +34,8 @@ public struct ModelRow: Sendable, Hashable, Identifiable {
     public var state: ModelState
     /// appIds of the OTHER apps whose requirements name this model.
     public var alsoUsedBy: [String]
+    /// Another process is downloading this model right now (store `downloads/` record, spec §4.4): shown instead of "Not installed".
+    public var downloadingElsewhere: DownloadRecord? = nil
     public var installedVariant: Variant? {
         if case .installed(let v) = state { return v }
         return nil
@@ -60,11 +62,12 @@ public struct AppRow: Sendable, Hashable, Identifiable {
 /// Pure join of apps.json × catalogue × installs.json × detected bundles.
 public enum Library {
     public static func rows(apps: AppsCatalogue, catalogue: Catalogue?, installs: Installs,
-                            installedVersions: [String: String?], releases: [String: ReleaseLookup] = [:]) -> [AppRow] {
+                            installedVersions: [String: String?], releases: [String: ReleaseLookup] = [:],
+                            downloads: [DownloadRecord] = []) -> [AppRow] {
         let entries = Dictionary(uniqueKeysWithValues: (catalogue?.models ?? []).map { ($0.modelId, $0) })
         return apps.apps.map { app in
             let models = app.requirements.map { r in
-                modelRow(r, app: app, apps: apps, entry: entries[r.modelId], installs: installs)
+                modelRow(r, app: app, apps: apps, entry: entries[r.modelId], installs: installs, downloads: downloads)
             }
             let state: AppState
             var update: String?
@@ -90,7 +93,7 @@ public enum Library {
     }
 
     static func modelRow(_ r: AppRequirement, app: AppEntry, apps: AppsCatalogue, entry: CatalogueEntry?,
-                         installs: Installs) -> ModelRow {
+                         installs: Installs, downloads: [DownloadRecord] = []) -> ModelRow {
         let others = apps.apps.filter { $0.appId != app.appId && $0.requirements.contains { $0.modelId == r.modelId } }
             .map(\.appId)
         let order: [Variant] = [.q8, .q6, .q4, .native]
@@ -115,7 +118,8 @@ public enum Library {
                         licenseLabel: entry.map { $0.license.label ?? $0.license.name ?? $0.license.id },
                         clickThrough: entry?.license.acceptance == .clickThrough,
                         origin: entry?.origin, optional: r.optional, defaultVariant: r.defaultVariant,
-                        variants: variants, state: state, alsoUsedBy: others)
+                        variants: variants, state: state, alsoUsedBy: others,
+                        downloadingElsewhere: state == .notInstalled ? downloads.first { $0.modelId == r.modelId } : nil)
     }
 
     public static func formatBytes(_ bytes: Int64) -> String {

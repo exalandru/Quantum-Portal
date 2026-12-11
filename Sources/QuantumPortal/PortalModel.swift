@@ -82,6 +82,8 @@ final class PortalModel {
     private(set) var installedURLs: [String: URL] = [:]   // by appId
     private(set) var installs = Installs(requirements: [], installed: [])
     private(set) var installedBlobs: [InstalledBlobs] = []
+    /// Downloads other apps are running (store `downloads/` records), shown as "Downloading in <App>…".
+    private(set) var downloads: [DownloadRecord] = []
     private(set) var catalogue: Catalogue?
     private(set) var apps: AppsCatalogue?
     let machine = MachineInfo.summary()
@@ -97,6 +99,9 @@ final class PortalModel {
     @ObservationIgnored private let tokenCache = HFTokenCache()
     @ObservationIgnored private let locator: any AppLocator
     @ObservationIgnored private var started = false
+    @ObservationIgnored private var storeObserver: StoreChangeObserver?
+    @ObservationIgnored private var reloading = false
+    @ObservationIgnored private var reloadAgain = false
     @ObservationIgnored private var installSweepDone = false   // installs start only after the launch sweep
     @ObservationIgnored private let releaseClient: ReleaseClient
     @ObservationIgnored private let preferences: PortalPreferences
@@ -317,7 +322,7 @@ final class PortalModel {
     var originCards: [ModelCard] {
         guard let apps else { return [] }
         return ModelsLibrary.cards(catalogue: catalogue, apps: apps, installs: installs, installed: installedBlobs,
-                                   installedAppIds: Set(installedURLs.keys), filter: modelFilter)
+                                   installedAppIds: Set(installedURLs.keys), downloads: downloads, filter: modelFilter)
     }
 
     /// The sections of the Models view, in the mockup's order; every section when no chip is chosen, else that one.
@@ -339,7 +344,7 @@ final class PortalModel {
     var allCards: [ModelCard] {
         guard let apps else { return [] }
         return ModelsLibrary.cards(catalogue: catalogue, apps: apps, installs: installs, installed: installedBlobs,
-                                   installedAppIds: Set(installedURLs.keys))
+                                   installedAppIds: Set(installedURLs.keys), downloads: downloads)
     }
 
     func start() async {
@@ -356,6 +361,8 @@ final class PortalModel {
             loadError = "Store at \(storeRoot.path): \(error)"
         }
         await reload()
+        observeStore()
+        reportPausedDownloads()
         selectedAppId = rows.first?.id
         #if DEBUG
         debugPreview()
@@ -397,9 +404,50 @@ final class PortalModel {
         rebuild()
     }
 
+    /// Another process (a suite app) changed the store: reload, debounced, one reload at a time (`StoreChanges`, spec §4.4).
+    private func observeStore() {
+        guard storeObserver == nil, storeAvailable else { return }
+        storeObserver = StoreChanges.observe(root: host.root) { [weak self] in self?.scheduleReload() }
+    }
+
+    func scheduleReload() {
+        if reloading { reloadAgain = true; return }
+        reloading = true
+        Task { [weak self] in
+            guard let self else { return }
+            repeat {
+                self.reloadAgain = false
+                await self.reload()
+            } while self.reloadAgain
+            self.reloading = false
+        }
+    }
+
+    /// Downloads this Portal paused at its last quit: said once; Get resumes where each stopped (the part files are kept).
+    private func reportPausedDownloads() {
+        let paused = host.store.takePausedDownloads()
+        guard !paused.isEmpty else { return }
+        let names = paused.map { p in entry(p.modelId)?.displayName ?? p.modelId }
+        notice = Notice(style: .info, text: "Paused when you quit: \(names.joined(separator: ", ")). Get resumes where it stopped.")
+    }
+
+    /// Quit with downloads running: remembers them for the next launch. Called by the delegate once the user chose Quit.
+    func recordPausedDownloads() {
+        host.store.savePausedDownloads(ops.running.map { PausedDownload(rowId: nil, modelId: $0.key.modelId, variant: $0.key.variant) })
+    }
+
+    /// "Image Studio", "Upscaler" …: the app that owns a download record.
+    func downloaderName(_ d: DownloadRecord) -> String {
+        apps?.apps.first { $0.bundleId == d.bundleId }?.displayName ?? d.bundleId
+    }
+
+    /// True while another app downloads one of the model's variants.
+    func isDownloadingElsewhere(_ modelId: String) -> Bool { downloads.contains { $0.modelId == modelId } }
+
     /// Re-reads installs.json and the installed manifests, then rebuilds every derived value.
     func reload() async {
         if let latest = try? await host.installs() { installs = latest }
+        downloads = host.store.activeDownloads(excludingOwn: true)
         let layout = host.store.layout
         let current = installs
         installedBlobs = await Task.detached { InstalledBlobs.load(layout: layout, installs: current) }.value
@@ -437,7 +485,8 @@ final class PortalModel {
             }
         }
         installedURLs = urls
-        rows = Library.rows(apps: apps, catalogue: catalogue, installs: installs, installedVersions: versions, releases: releases)
+        rows = Library.rows(apps: apps, catalogue: catalogue, installs: installs, installedVersions: versions, releases: releases,
+                            downloads: downloads)
         breakdown = StorageMath.breakdown(installed: installedBlobs, apps: apps)
         volume = VolumeInfo.read(at: host.store.layout.blobRoot)
     }
@@ -518,21 +567,21 @@ final class PortalModel {
 
     /// Get from an app's detail: the requirement is added for that app only (decision D-b).
     func get(_ model: ModelRow, variant: Variant, for app: AppEntry) {
-        guard let entry = entry(model.modelId) else { return }
+        guard let entry = entry(model.modelId), !isDownloadingElsewhere(model.modelId) else { return }
         let minRelease = app.requirements.first { $0.modelId == model.modelId }?.minRelease ?? 1
         ops.submit(entry: entry, variant: variant, kind: .get, holders: [AppHolder(app: app.bundleId, minRelease: minRelease)])
     }
 
     /// Get from the Models view: every app that lists the model gets the requirement (decision D-b).
     func get(_ card: ModelCard, variant: Variant) {
-        guard let apps else { return }
+        guard let apps, !isDownloadingElsewhere(card.modelId) else { return }
         let holders = ModelOperations.holders(modelId: card.modelId, apps: apps,
                                               fallbackApp: Bundle.main.bundleIdentifier ?? "com.exalandru.portal")
         ops.submit(entry: card.entry, variant: variant, kind: .get, holders: holders)
     }
 
     func switchVariant(modelId: String, from: Variant, to: Variant) {
-        guard let entry = entry(modelId), from != to else { return }
+        guard let entry = entry(modelId), from != to, !isDownloadingElsewhere(modelId) else { return }
         ops.submit(entry: entry, variant: to, kind: .change(from: from), holders: [])
     }
 

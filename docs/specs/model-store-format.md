@@ -347,6 +347,8 @@ installs.json
 manifests/<modelId>/<variant>/<release>.json      canonical manifest bytes
 blobs/sha256/<hh>/<64 hex>                         mode 0444, immutable
 leases/<pid>-<bundleId>.json                       models in use by a running process
+downloads/<pid>-<bundleId>-<modelId>-<variant>.json  in-progress download of a live process (§4.4)
+downloads/paused-<bundleId>.json                   downloads the app paused at Quit; read once on its next launch (§4.4)
 tmp/<sha256>.part (+ <sha256>.part.lock)           in-flight downloads, resumable, one per blob digest
 tmp/<uuid>.part                                    writers of local conversions and of blob relocation
 ```
@@ -381,6 +383,40 @@ typed "store offline" error naming the volume; metadata stays readable. A bookma
 or move of the folder within its volume (measured 2026-12-05): the store follows it and refreshes
 the bookmark. Relocation is refused while any running process holds a lease (install in flight or
 resolved model), since apps may open blob URLs lazily.
+
+### 4.4 Change propagation, in-progress downloads, paused downloads
+
+**Change propagation.** After every mutation others can see (`installs.json`, garbage collection, blob relocation,
+the start and end of a download) the writer — always `ModelStore` — posts `com.exalandru.common.storeChanged` on the
+`DistributedNotificationCenter` (`object` = the store root path with symlinks resolved; `userInfo.pid`), and on the local
+`NotificationCenter` (`userInfo.root`). Every reader (`StoreChanges.observe(root:)`) listens to both AND watches the store
+root and `downloads/` with `DispatchSource` file-system objects, so an older writer that never posts, a dropped
+notification or a sandbox is covered: the atomic replace of `installs.json` changes the directory. Events are coalesced
+(300 ms debounce): a burst calls the handler once, on the main actor. Apps reload their rows in it (`AppModels`
+does so itself once `start()` ran; the Portal likewise); caches an app keeps beyond the rows refresh in
+`AppModels.onExternalChange`. A notification carries no state: the reader re-reads the files.
+
+**In-progress download record** (`downloads/`, one file per process, model and variant):
+
+```json
+{ "schema": "quantum-download/1", "pid": 4242, "processStart": "1764930000.123456", "bundleId": "com.exalandru.qis",
+  "modelId": "qwen-image-2.1", "variant": "q6", "bytesDone": 123456789, "bytesTotal": 9876543210,
+  "startedAt": "2026-12-11T20:00:00Z" }
+```
+
+- Written by `ModelStore.install` before the first blob download, under the store lock, only when a blob is missing; removed
+  when the install ends however it ends. `bytesDone` is rewritten at most every 2 s (atomic replace, no fsync).
+- **Live** iff the process is (same test as a lease, §5.1b). Records of dead processes are ignored by readers and
+  deleted by the next claim.
+- Claiming checks the other live records under the lock: a live record of ANOTHER process for the same (modelId, variant)
+  makes `install` throw `downloadInProgress(bundleId)`; no second download of the same blobs starts. (The part lock of
+  §5.1 still serialises two downloaders of one blob; this makes the second one visible and refuses it early.)
+- UIs show a model with a foreign live record as "Downloading in <App>…" (with `bytesDone / bytesTotal`), not "Not
+  installed", and disable Get / Switch for it. When the record disappears the next reload shows the result.
+
+**Paused downloads.** When the user quits an app that is downloading, the app asks (Quit / Keep downloading). On Quit it
+writes `downloads/paused-<bundleId>.json` (`[{"rowId","modelId","variant"}]`) and stops; the `.part` files stay. The next
+launch reads and deletes the file and offers Resume on those rows (Get resumes at the part's length, §5.1 step 3).
 
 ### 4.2 `installs.json`
 
@@ -544,3 +580,4 @@ The per-app formats are removed, not read (no legacy, ADR 0002).
   for every model.
 - **2026-12-11** — `kind` gains `safety` (safety classifiers, §3.2): additive, no schema change. Older readers decode it as an
   unknown kind and list it under "Other". First model: `content-filter-freepik`.
+- **2026-12-11** — §4.4 (additive): `storeChanged` notification + file watching, `downloads/` in-progress records (`quantum-download/1`) and paused-download files. Older writers that post nothing and write no record keep working: readers fall back to the file watcher, and their downloads show as before.

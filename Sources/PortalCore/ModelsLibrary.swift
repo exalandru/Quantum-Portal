@@ -53,6 +53,8 @@ public struct ModelCard: Sendable, Hashable, Identifiable {
     public var listedBy: [String]
     /// The subset of `listedBy` that is installed on this Mac.
     public var neededBy: [String]
+    /// Another process (a suite app) is downloading this model right now (store `downloads/` record, spec §4.4).
+    public var downloadingElsewhere: DownloadRecord? = nil
     public var isInstalled: Bool { !installedVariants.isEmpty }
     /// The variant a card shows: the installed one, else the first requirement default, else the smallest listed.
     public var installedVariant: Variant? { installedVariants.first }
@@ -77,7 +79,7 @@ public struct ModelCard: Sendable, Hashable, Identifiable {
 public enum ModelsLibrary {
     public static func cards(catalogue: Catalogue?, apps: AppsCatalogue, installs: Installs,
                              installed: [InstalledBlobs], installedAppIds: Set<String>,
-                             filter: ModelFilter = .all) -> [ModelCard] {
+                             downloads: [DownloadRecord] = [], filter: ModelFilter = .all) -> [ModelCard] {
         let order: [Variant] = [.q8, .q6, .q4, .native]
         let cards: [ModelCard] = (catalogue?.models ?? []).map { e in
             let mine = installed.filter { $0.modelId == e.modelId }
@@ -92,7 +94,8 @@ public enum ModelsLibrary {
             return ModelCard(entry: e, usedBy: ModelSection(kind: e.modelKind) == .text ? usedBy(e.modelId, apps: apps, catalogue: catalogue) : [],
                              installedVariants: have, installedBytes: have.isEmpty ? nil : blobs.values.reduce(0, +),
                              variants: sizes, listedBy: listing.map(\.appId),
-                             neededBy: listing.map(\.appId).filter { installedAppIds.contains($0) })
+                             neededBy: listing.map(\.appId).filter { installedAppIds.contains($0) },
+                             downloadingElsewhere: have.isEmpty ? downloads.first { $0.modelId == e.modelId } : nil)
         }
         let kept = cards.filter { c in
             switch filter {
