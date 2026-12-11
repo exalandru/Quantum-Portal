@@ -38,7 +38,7 @@ release. "Proven" below means a named test or measurement that ran; "not proven"
 | QuantumUpscaler (QU) | video + image, stacked image stages, on the shared store; real-weight tests execute | none found (GitHub API answers 404 for `exalandru/Quantum-Upscaler`: private or missing) | 22 commits |
 | QuantumMusicComposer (QMC) | four models on the shared store, Stylus prompt format, per-model description limits | v1.0.0 (2026-12-02, before the store) | 16 commits |
 | QuantumMediaEncoder (QME) | v1 delivered; estimated time of waiting jobs; no models, no store | v1.0.0 (2026-12-02) | 8 commits |
-| QuantumPortal | 0.1.0: Apps, Models & storage, Activity, Settings, app install/update (P1–P5) | none | no remote |
+| QuantumPortal | 1.0.0-rc.1: Apps, Models & storage, Activity, Settings, app install/update (P1–P5); `make dmg`, LICENSE and release notes draft in place | none (RC not published) | remote `exalandru/Quantum-Portal` |
 | QuantumKit | `QuantumStore`, `QuantumUI`, `QuantumModels`; `StoreLocation.resolve()` | none | no remote |
 | QuantumPublish | catalogue sequence 20 (25 models) | — | no remote |
 | QuantumStylus | v1.5 trained and evaluated; fused BF16 + q8 local; BF16 + q8/q6/q4 staged, not published | — | no remote |

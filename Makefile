@@ -1,11 +1,15 @@
 VERSION := $(shell cat VERSION)
+BUILD := $(VERSION)-rc.1
 APP := dist/Quantum Portal.app
 
-.PHONY: help sync test app run clean
+.PHONY: help sync test app dmg dmg-background dmg-preview run clean
 
 help:
 	@echo "make test   unit tests (guarded: time and memory limit, kills helper processes)"
 	@echo "make app    release build -> $(APP) (ad-hoc signed)"
+	@echo "make dmg    make app, then package it -> dist/Quantum-Portal-<version>.dmg"
+	@echo "make dmg-background  re-render assets/dmg/background*.png (rare; commit the result)"
+	@echo "make dmg-preview     composite the real icons onto the background"
 	@echo "make run    make app, then open it"
 	@echo "make sync   copy releases/apps.json into the PortalCore resources"
 	@echo "make clean  remove .build and dist"
@@ -24,9 +28,19 @@ app: sync
 	cp "$$(swift build -c release --show-bin-path)/QuantumPortal" "$(APP)/Contents/MacOS/QuantumPortal"
 	cp -R "$$(swift build -c release --show-bin-path)"/*.bundle "$(APP)/Contents/Resources/"
 	cp assets/icons/icon.icns "$(APP)/Contents/Resources/AppIcon.icns"
-	sed 's/__VERSION__/$(VERSION)/g' Info.plist > "$(APP)/Contents/Info.plist"
+	sed -e 's/__VERSION__/$(VERSION)/g' -e 's/__BUILD__/$(BUILD)/g' Info.plist > "$(APP)/Contents/Info.plist"
 	codesign --force --deep -s - "$(APP)"
-	@echo "Built $(APP) $(VERSION)"
+	@echo "Built $(APP) $(VERSION) (build $(BUILD))"
+
+dmg: app
+	APPNAME="Quantum Portal.app" scripts/make-dmg.sh
+
+# The disk image's background is committed; packaging needs no Python.
+dmg-background:
+	uv run --no-project --with numpy --with pillow python scripts/dmg-background.py
+
+dmg-preview:
+	uv run --no-project --with pillow python scripts/dmg-preview.py
 
 run: app
 	open "$(APP)"

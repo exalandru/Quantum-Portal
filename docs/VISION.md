@@ -1,7 +1,9 @@
 # Quantum Portal — Vision
 
-Quantum Portal is the companion app of the Quantum Suite (QIS, QU, QMC, QME…).
-It installs, updates and launches the suite's apps and manages the ML models they share.
+Quantum Portal is the companion app of the Quantum Suite (QIS, QU, QMC, QME…): a small launcher that installs,
+updates and opens the suite's apps and manages the ML models they share. (This is the original idea, kept: "a small
+launcher app for installing, updating and launching the apps from the Quantum Suite".) The product description for
+users is the [README](../README.md).
 
 ## Why it exists
 
