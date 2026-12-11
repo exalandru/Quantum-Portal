@@ -222,6 +222,8 @@ final class PrereleaseTests: XCTestCase {
         XCTAssertEqual(seam.installedVersions?.path, "/tmp/i.json")
         let none = TestSeam(arguments: ["Portal", "--release-feed"])
         XCTAssertNil(none.releaseFeed); XCTAssertNil(none.defaultsSuite)
+        XCTAssertTrue(seam.isolated); XCTAssertFalse(none.isolated)
+        XCTAssertEqual(TestSeam.stateRestorationDefaults["ApplePersistenceIgnoreState"] as? Bool, true)
 
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("portal-feed-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

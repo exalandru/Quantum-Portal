@@ -1,10 +1,17 @@
 import AppKit
 import SwiftUI
+import PortalCore
 import QuantumUI
 
 @main
 struct QuantumPortalApp: App {
     @NSApplicationDelegateAdaptor(PortalAppDelegate.self) private var delegate
+    private let seam: TestSeam
+
+    init() {
+        seam = TestSeam(arguments: ProcessInfo.processInfo.arguments)
+        if seam.isolated { UserDefaults.standard.register(defaults: TestSeam.stateRestorationDefaults) }
+    }
 
     var body: some Scene {
         // One main window: closing it quits the app (after a warning when work is in flight).
@@ -15,10 +22,52 @@ struct QuantumPortalApp: App {
                 .background(Theme.bg)
                 .preferredColorScheme(.dark)
                 .modifier(OpenMainWindowCapture(delegate: delegate))
+                .modifier(IsolatedWindowState(isolated: seam.isolated))
                 .task { await delegate.model.start() }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: PortalMetrics.windowWidth, height: PortalMetrics.windowHeight)
+    }
+}
+
+/// With `--defaults-suite`, the window must not write `NSWindow Frame <name>` into the standard domain:
+/// AppKit does so for any window with a frame autosave name, on move, resize and close. An empty name turns
+/// autosave off, and `isRestorable = false` keeps the window out of saved state (see `TestSeam.stateRestorationDefaults`).
+struct IsolatedWindowState: ViewModifier {
+    let isolated: Bool
+
+    func body(content: Content) -> some View {
+        if isolated {
+            content.background(WindowIsolation())
+        } else {
+            content
+        }
+    }
+}
+
+private struct WindowIsolation: NSViewRepresentable {
+    func makeNSView(context: Context) -> IsolationView { IsolationView() }
+    func updateNSView(_ nsView: IsolationView, context: Context) {}
+}
+
+private final class IsolationView: NSView {
+    private var updateObserver: NSObjectProtocol?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let updateObserver { NotificationCenter.default.removeObserver(updateObserver) }
+        updateObserver = nil
+        guard let window else { return }
+        Self.isolate(window)
+        // SwiftUI names the scene's window ("main") after this view attaches, so clear the name on every update.
+        updateObserver = NotificationCenter.default.addObserver(forName: NSWindow.didUpdateNotification, object: window, queue: .main) { [weak window] _ in
+            MainActor.assumeIsolated { window.map(Self.isolate) }
+        }
+    }
+
+    private static func isolate(_ window: NSWindow) {
+        window.setFrameAutosaveName("")
+        window.isRestorable = false
     }
 }
 

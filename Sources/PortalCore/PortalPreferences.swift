@@ -40,6 +40,16 @@ public struct TestSeam: Sendable, Equatable {
     }
 
     public var userDefaults: UserDefaults { defaultsSuite.flatMap { UserDefaults(suiteName: $0) } ?? .standard }
+
+    /// True while `--defaults-suite` is active: window frames and window state must then stay out of the standard domain.
+    public var isolated: Bool { defaultsSuite != nil }
+
+    /// State-restoration defaults registered (never written) in the standard domain while `isolated`.
+    /// `ApplePersistenceIgnoreState` makes AppKit skip saved window state; `NSQuitAlwaysKeepsWindows` off keeps
+    /// the windows from being reopened. Registration sits below any real value, so a run never stores these.
+    public static var stateRestorationDefaults: [String: any Sendable] {
+        ["ApplePersistenceIgnoreState": true, "NSQuitAlwaysKeepsWindows": false]
+    }
 }
 
 /// Answers GitHub requests from files in a directory (see `TestSeam`).
