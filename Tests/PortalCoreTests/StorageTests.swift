@@ -153,7 +153,6 @@ final class SectionTests: XCTestCase {
     func testSafetyIsItsOwnSectionOrderedLast() {
         XCTAssertEqual(ModelSection(kind: ModelKind(rawValue: "safety")), .safety)
         XCTAssertEqual(ModelSection.standard.last, .safety)
-        XCTAssertEqual(ModelsLibrary.safetyConsumersUntilListed["content-filter-freepik"], ["qis"])
     }
 
     func testTextModelsSayWhichModelNeedsThem() {

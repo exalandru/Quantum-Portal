@@ -58,6 +58,19 @@ public struct ModelCard: Sendable, Hashable, Identifiable {
     public var installedVariant: Variant? { installedVariants.first }
     public var isFixed: Bool { variants.allSatisfy { $0.variant == .native } }
     public func size(of v: Variant) -> Int64? { variants.first { $0.variant == v }?.bytes }
+    /// The quantizations a user can pick between, in segmented order (q8, q6, q4); native/fixed models have none.
+    public static let pickable: [Variant] = [.q8, .q6, .q4]
+    /// A not-installed model with more than one quantization asks which one before Get; anything else is one click.
+    public var offersVariantChoice: Bool { !isInstalled && ModelCard.pickable.filter { size(of: $0) != nil }.count > 1 }
+    /// The ★ variant: the first app requirement default for this model that the catalogue offers, else the first listed.
+    public func recommendedVariant(apps: AppsCatalogue?) -> Variant {
+        for a in apps?.apps ?? [] {
+            if let r = a.requirements.first(where: { $0.modelId == modelId }), size(of: r.defaultVariant) != nil || variants.isEmpty {
+                return r.defaultVariant
+            }
+        }
+        return variants.first?.variant ?? .q8
+    }
 }
 
 /// Pure join for the Models view.
@@ -95,10 +108,6 @@ public enum ModelsLibrary {
         }
         return kept.filter(\.isInstalled).sorted(by: byName) + kept.filter { !$0.isInstalled }.sorted(by: byName)
     }
-
-    /// Safety models name the apps that need them. Until an app lists one in its `apps.json` requirements the card still
-    /// says who uses it (ADR 0008 Amendment 3: the content filter is for every Quantum Image Studio model).
-    public static let safetyConsumersUntilListed: [String: [String]] = ["content-filter-freepik": ["qis"]]
 
     /// Models that are not in the catalogue (a local conversion is named by its app's converter, not by a catalogue
     /// entry) but that a text encoder is grouped with: their card name. Everything else is read from the catalogue.

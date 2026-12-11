@@ -188,6 +188,7 @@ struct ModelCardView: View {
     @State private var hover = false
     @State private var changing = false
     @State private var pick: Variant?
+    @State private var choosing = false
 
     private var operation: (key: ModelKey, state: OperationCenter.State)? { portal.ops.state(for: card.modelId) }
     private var busy: Bool { portal.ops.isBusy(card.modelId) }
@@ -225,6 +226,8 @@ struct ModelCardView: View {
             } else if card.isInstalled {
                 Text(why).font(Theme.fontXS()).foregroundStyle(Theme.faint)
                 if changing { changeRow }
+            } else if choosing && card.offersVariantChoice {
+                getRow
             }
         }
         .padding(.horizontal, Theme.s4).padding(.vertical, Theme.s3)
@@ -238,8 +241,7 @@ struct ModelCardView: View {
     /// Text encoders and rewriters say which model needs them (from the apps' requirement groups); a generic rewriter
     /// names the apps that list it instead.
     var usedByLine: String? {
-        var ids = card.listedBy
-        if ids.isEmpty && card.section == .safety { ids = ModelsLibrary.safetyConsumersUntilListed[card.modelId] ?? [] }
+        let ids = card.listedBy
         let names = card.usedBy.isEmpty ? ids.map { portal.appName($0) } : card.usedBy
         return names.isEmpty ? nil : "Used by " + ModelsView.sentenceList(names)
     }
@@ -253,16 +255,7 @@ struct ModelCardView: View {
         return "Needed by \(list) \u{00B7} removed automatically with the last app that uses it."
     }
 
-    var defaultVariant: Variant {
-        if let apps = portal.apps {
-            for a in apps.apps {
-                if let r = a.requirements.first(where: { $0.modelId == card.modelId }), card.size(of: r.defaultVariant) != nil || card.variants.isEmpty {
-                    return r.defaultVariant
-                }
-            }
-        }
-        return card.variants.first?.variant ?? .q8
-    }
+    var defaultVariant: Variant { card.recommendedVariant(apps: portal.apps) }
 
     @ViewBuilder var overlayButtons: some View {
         HStack(spacing: Theme.s1) {
@@ -283,7 +276,7 @@ struct ModelCardView: View {
                     let v = defaultVariant
                     OverlayButton(symbol: "arrow.down.to.line", title: "Get", accent: true,
                                   help: "Download \(v.rawValue)\(card.size(of: v).map { " (\(Library.formatBytes($0)))" } ?? "") for every app that uses it") {
-                        portal.get(card, variant: v)
+                        if card.offersVariantChoice { choosing.toggle(); pick = nil } else { portal.get(card, variant: v) }
                     }
                     OverlayButton(symbol: "doc.text", help: "License") { portal.showLicense(card) }
                 }
@@ -308,6 +301,24 @@ struct ModelCardView: View {
                 changing = false
             } label: { QButtonLabel(symbol: "arrow.left.arrow.right", title: "Switch to \(target.rawValue)") }
             .buttonStyle(QButtonStyle(kind: .primary)).disabled(target == current)
+        }
+    }
+
+    /// Not-installed model with several quantizations: pick before downloading (same pattern as `changeRow`).
+    var getRow: some View {
+        let target = pick ?? defaultVariant
+        return HStack(spacing: Theme.s2) {
+            QSegmented(items: ModelCard.pickable.map { v in
+                QSegItem(id: v, label: v == defaultVariant ? "\(v.rawValue) \u{2605}" : v.rawValue, enabled: card.size(of: v) != nil)
+            }, selected: target) { pick = $0 }
+            Text(card.size(of: target).map { Library.formatBytes($0) } ?? "\u{2014}").font(Theme.monoSM).foregroundStyle(Theme.muted)
+            Spacer(minLength: 0)
+            Button {
+                portal.get(card, variant: target)
+                choosing = false
+            } label: { QButtonLabel(symbol: "arrow.down.to.line", title: "Get \(target.rawValue)") }
+            .buttonStyle(QButtonStyle(kind: .primary))
+            Button("") { choosing = false }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0)
         }
     }
 }
