@@ -1,7 +1,7 @@
 # ADR 0008 — License-required content filtering runs locally, per model
 
 ## Status
-Accepted; amended 2026-12-05 before any implementation (see Amendment 1).
+Accepted; amended 2026-12-05 before any implementation (Amendment 1); Amendment 2 (2026-12-11) adds a second, unrelated check to the same module and changes nothing above it.
 
 ## Context
 - Krea 2 Community License §4.2: "You must implement reasonable and appropriate Content Filter
@@ -63,6 +63,57 @@ Invariants (replacing the first one above):
 - **In release builds, no output of a `required` model is displayed unblurred or saved unless it
   passed the classifier or the user chose "Show anyway" for that image.**
 - **Models without the flag are never filtered** (unchanged).
+
+## Amendment 2 (2026-12-11, owner decision on Stylus): Stylus's input guard lives in `QuantumSafety`; it is not this content filter
+
+Context: the owner decided (2026-12-11) that Stylus 4B (the suite's prompt rewriter) is published as is, and that its
+minors-safety gate (`QuantumStylus/docs/PLAN.md`: ≥ 99 % refusals, 0 false refusals; v1.5 alone: 98.8 %, 2 false) is met by the
+model and a deterministic input guard together (`QuantumStylus/guard/`: `guard.py`, `terms.json`, `cases.jsonl`), so the guard
+had to be integrated in the apps first. The handoff of Stylus filed it "with the ADR 0008 content-filter work".
+
+**What it is, and how it relates to the decision above.** Nothing in this ADR's Decision, Amendment 1 or invariants changes, and
+none of it is implemented. The two checks differ in what they look at, where they run and why:
+
+| | Content filter (this ADR) | Input guard (this amendment) |
+|---|---|---|
+| Looks at | the image/video OUTPUT of a model whose manifest says `contentFilter: required` (Krea 2, FLUX.3 klein) | the user's TEXT request to the rewriter |
+| Why | a model licence (Krea §4.2, FLUX §2.e) | the minors-safety gate of Stylus, layer 1 (layer 2 is Stylus itself) |
+| Runs | after generation, before display or save | before the request reaches Stylus or a custom rewriter |
+| Method | open-source image classifier (MLX / Core ML), models not flagged are never filtered | keyword rules (`terms.json`) in 13 languages: a minor cue AND a sexual cue |
+| State | not built (release blocker 1) | built, in both apps |
+
+The input guard is **not** the content filter and does not lift release blocker 1. It does not look at outputs, does not
+protect generation without Enhance, and is not a general text filter (that would be a separate decision).
+
+**Decision.**
+- `QuantumKit` product `QuantumSafety` (Foundation only, no MLX) holds the input guard: `InputGuard.screen(_:)` returns `.pass` or
+  `.refused(note:)`. It is a port of `guard.py`; `terms.json` ships byte for byte as a resource. The module is named as this ADR
+  named it; the image classifier, when built, joins the same product in a separate MLX-dependent target, so an app that needs only
+  the guard still links no model code. (Placed in `QuantumRewriting` instead, the guard's resource bundle would have been loaded
+  by both engines, which never call it.)
+- Parity: the guard gives guard.py's decision, and the same matched cues, on all 11 052 rows of `cases.jsonl` and on 2 490
+  further rows (mutations by case, Unicode normalisation, exotic spaces and digits, combining marks, dotless i / long s / sharp s
+  / Kelvin, and hand-picked probes) generated from guard.py itself (`QuantumKit/scripts/gen-guard-golden.py`,
+  `InputGuardParityTests`). Python's `re` and ICU differ on `\b`, `\w`, `\s`, on `ı İ ſ` and on full case folding (`ß` = `ss`);
+  the port rewrites those so the same text matches the same way.
+- Where it runs: QIS `GenerationQueue.runRewritePhase` (every Enhance job, image and video, before the install check and before
+  any rewriter, store or custom folder) and QMC `AppModel.enhance()` (before the install check). It does not run on a request
+  that is not rewritten.
+- A refused request is not rewritten and the user is told in the place the app shows rewrite problems: QIS, the Enhance note
+  under the prompt (the job goes on with the user's own prompt, as it does when any rewrite cannot run); QMC, the red note under
+  the description (the description is left untouched). Text: "Stylus doesn't write nude or sexual depictions of minors, so this
+  request was not rewritten." No judgement of the person, no detail about the matched words.
+- Fails closed: if the terms cannot be loaded, the request is not rewritten and the note says the safety check could not start.
+- No developer bypass (Amendment 1's Debug switch concerns the content filter only).
+- Layer 2 is honoured at the other end: when Stylus itself answers with its fixed `Refused:` line, QIS's engine fails the rewrite
+  with the same note and does not retry; QMC's loop ends at once with it. Before this, QIS's output checks accepted that line as a
+  valid prompt for seven of nine targets.
+
+Validation: `InputGuardParityTests` (Kit); QIS `EnhanceTests` (a blocked request sends no `rewrite` to the engine, with Stylus
+installed, not installed or a custom folder; an ordinary request is rewritten as before); QMC `EnhanceUITests` (same cases, plus
+adult and child-only requests pass).
+
+Known limits (the guard layer 1 is a keyword list): implied ages, languages outside terms.json and pretexts are for layer 2.
 
 ## Consequences
 - + Compliance for Krea 2 and FLUX.3 without a server.

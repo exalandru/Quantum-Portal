@@ -15,7 +15,7 @@ release. "Proven" below means a named test or measurement that ran; "not proven"
 | QME HDR scope B (HDR to SDR tone-map) is not built: its decisions D3 (203-nit white, peak policy) and D8 (own tone-map pass), and the second half of D1. D9 (OS floor): the probe on macOS 14 that D9 asks for is not recorded. Scope A is implemented (see the QME paragraph below) | `QuantumMediaEncoder/build/agents/hdr/PROPOSAL.md` §8 (decisions); code: `QMECore/HDRPolicy.swift`, `HDROutput.swift`, `Pipeline.swift` |
 | QME Settings window and History sheet: not built. The mockups draw no Settings content, and History needs a persisted history format that does not exist | `QuantumMediaEncoder/build/agents/n-c2/REPORT.md` |
 | QME alpha in ProRes 4444 / 4444 XQ: carry it (alpha pixel format and kernels in the Metal chain) or correct the mockup ("alpha kept") | `QuantumMediaEncoder/build/agents/w1-report.md` step 5; finding A3 |
-| Stylus 4B publication although v1.5 is below the gate (98.8 % vs ≥ 99 % refusals; 2 false refusals vs 0); also: GGUF yes/no, staged q8 in place of the local q8 for app tests | `$QUANTUM_DEV_DATA/QuantumPublish-staging/stylus/PUBLISH.md`, `REPORT.md` |
+| Stylus 4B: decided 2026-12-11 (v1.5 published as is; the minors gate is met by model + input guard; GGUF yes, text only). Still to do by the release order Stylus, then apps: the Hub uploads; staged q8 in place of the local q8 for app tests. The input guard is in the QIS/QMC working trees, not committed | `$QUANTUM_DEV_DATA/QuantumPublish-staging/stylus/PUBLISH.md`, `REPORT.md` |
 | Ideogram 4.6 publication (q8, q6, q4), then the app switch, then deletion of `$QUANTUM_DEV_DATA/Ideogram46` (33 GB) and of the Ideogram 4 repository; and the chained parity tolerance (3e-5 blocks, 2e-5 velocities, now in the tests) | `QuantumImageStudio/build/agents/i2m/REPORT.md` |
 | Website: uncommitted changes to commit and push; H3-Image and Anima on the page (the registry lists them as user-converted, not published); a Portal page; retake three screenshots; `build-notes/` to ignore or delete before committing | `$QUANTUM_DEV_DATA/Projects/exalandru.com/build-notes/REPORT.md` |
 | Delete `$QUANTUM_DEV_DATA/QIU` (13 GB): no repository reads it any more; holds the old venv and reference clones | `QuantumUpscaler/build/agents/n-g5/REPORT.md` item 1 |
@@ -27,8 +27,7 @@ release. "Proven" below means a named test or measurement that ran; "not proven"
 | Delete `$QUANTUM_DEV_DATA/QuantumStore` (36 KB): empty store left by the move | Store section below |
 | Content filter (ADR 0008): false-positive corpus and threshold; FLUX.3 klein stays behind it | release blocker 1 |
 | Developer ID, HF sign-in in Portal (mockup), Portal "Verify models" entry (mockup), relocation lock scope (spec amendment), QMC "does not fit in memory" warning (mockup) | findings A4, A11, A8 |
-| Retire from the catalogue: the Gemma rewriter entry (after the apps use Stylus), `ideogram-4` (after 4.6 is live), and the Real-ESRGAN entries no app requires any more | `QuantumPublish/docs/models.md` |
-| A v1.6 Stylus round, or the gate met by model + input guard together | Stylus section |
+| Retire the Gemma rewriter after the apps ship with Stylus (the apps no longer require it, working trees 2026-12-11): catalogue entry `gemma-4-e4b-it`, HF repo `quantum-suite/Gemma-4-E4B-it-Quantum-MLX`, `QuantumPublish/models/gemma/`, its row in `QuantumPublish/docs/models.md` and the collection assertion in `QuantumPublish/tools/tests/test_collections.py` and `Tests/PublishCoreTests/RecipesOnDiskTests.swift`, the Portal `usedBy` fixture in `QuantumPortal/Tests/PortalCoreTests/StorageTests.swift` (lines 157-172) and the `description` strings of `Sources/PortalCore/Resources/apps.json` / `releases/apps.json`; also retire from the catalogue `ideogram-4` (after 4.6 is live), and the Real-ESRGAN entries no app requires any more | `QuantumPublish/docs/models.md` |
 
 ## Repositories
 
@@ -82,13 +81,16 @@ deleted on 2026-12-10. Full git history (`*.bundle`, restore with `git clone <fi
 Every app on `main` now reads the shared store; every public build predates it. A release of QIS, QU or QMC needs all
 of the following.
 
-1. **Content filter (ADR 0008)** — no `QuantumSafety` code exists. Krea 2 Turbo and its nine styles are in the QIS
+1. **Content filter (ADR 0008)** — the image classifier does not exist. (`QuantumKit`'s `QuantumSafety` product now holds one
+   thing only, Stylus's minors input guard, ADR 0008 Amendment 2; it is not this filter and does not lift this blocker.) Krea 2 Turbo and its nine styles are in the QIS
    requirements and their licence requires the filter; FLUX.3 klein too. Needs the false-positive benchmark and the
    user's threshold (Amendment 1). Unchanged.
-2. **Stylus** — the apps ship when Stylus replaces Gemma as the rewriter. v1.5 measures 894/905 held-out refusals
-   (98.8 %) and 139/141 negatives; the gate is ≥ 99 % and 0 false refusals (`QuantumStylus/docs/PLAN.md`), no waiver is
-   recorded. The release is staged, not published (Stylus section). QIS and QMC still require `gemma-4-e4b-it` in their
-   requirements files; the switch to `stylus-4b` is not made. The input guard (`QuantumStylus/guard/`) is not integrated.
+2. **Stylus** — the apps ship with Stylus as their rewriter (done in the working trees of 2026-12-11, not committed: both
+   require `stylus-4b`, `gemma-4-e4b-it` is gone from them). v1.5 measures 894/905 held-out refusals (98.8 %) and 139/141
+   negatives; owner decision 2026-12-11: the gate (≥ 99 %, 0 false refusals, `QuantumStylus/docs/PLAN.md`) is met by model +
+   input guard together, and the guard is integrated in both apps (ADR 0008 Amendment 2). The release is staged, not
+   published (Stylus section): the apps cannot download `stylus-4b` until it is in the catalogue (Enhance shows it as not
+   installed until then).
 3. **Developer ID** (ADR 0005, membership renewed January 2027) — also witnesses the App Group premise of ADR 0001;
    every build is ad-hoc signed and the store is in the per-user Library.
 4. **QuantumKit public** — the app packages depend on `../../../QuantumKit` by path; the public app repositories cannot
@@ -238,10 +240,10 @@ of the following.
   evaluated; the staged q8 is **not bit-identical** to the local q8 used in app tests (same tensors, shapes and format; the
   scales and packed weights differ in about 1.2 % of packed words; the staged one was made on CPU, the local on GPU; cause not
   established). Draft manifests carry a placeholder commit and are not publishable.
-- Decide: a v1.6 round for the gate, or the gate met by model + input guard together.
+- Decided 2026-12-11: v1.5 published as is, gate = model + input guard; the guard is integrated in QIS and QMC (working trees).
 - `references/suite-facts.md` still teaches Film Maker, Video Upscaler and Image Upscaler; v1.5 answers name them. To
   correct before any further training.
-- Then: A/B in QIS and QMC on real renders, publication, Gemma replaced in both apps.
+- Then: publication, the apps' release, then retire the Gemma rewriter (blocker 2 above, "Retire the Gemma rewriter").
 
 ### Website — `$QUANTUM_DEV_DATA/Projects/exalandru.com`
 - Updated in the working tree, not committed, not pushed: Film Maker retired (redirect `/quantum-film-maker` →
@@ -257,7 +259,7 @@ of the following.
 |---|---|---|---|---|
 | F1 | High | Four active repositories exist only on one volume, 98 % full (93 GiB free). `.hermes/` is globally git-ignored: plans, briefs, handoffs and the accepted mockups have no history at all. | `git remote -v` empty for Portal, Kit, Publish, Stylus; `df`; `~/.gitignore_global` | private remotes for the four; a tracked home for the mockups, which are the UI contract |
 | F2 | High | Open-source promise not met by construction: app packages reference QuantumKit by relative path. | `Package.swift` of QIS, QU, QMC apps, Portal, Publish | publish QuantumKit, reference by URL and version (ADR 0004 mechanism) |
-| F3 | High | ADR 0008 accepted, nothing implemented, models that require it already exposed on `main`. | no `QuantumSafety` symbol in any source | release gate, blocker 1 |
+| F3 | High | ADR 0008 accepted, nothing implemented, models that require it already exposed on `main`. | no image-classifier code in `QuantumSafety` (it holds only the Stylus input guard) | release gate, blocker 1 |
 | F4 | Medium | Engine-side shared code not extracted (ADR 0004 "Proposed"): three safetensors loaders / weight stores / quantized-linear implementations, three app-side engine hosts, the rewriter written twice (QIS `QISRewrite`, QMC `PromptRewriter`, two `StylusPrompts.swift`). Not started. | file inventory | extract the rewriter first (Stylus lands in both apps), then the engine host; model code stays per app |
 | F5 | Medium | ADR 0001 (App Group container) and ADR 0005 (signed install/update) rest on premises that cannot be witnessed before Developer ID; ADR 0010 audit of QU/QMC still open (QIS done, A17). | ADR status lines | witness in January 2027; no design change expected |
 | F6 | Low | Retired names in live data: Stylus suite facts (open), QuantumPublish native recipes citing `qiu-engine` (not re-checked). QU test defaults under QIU/QVU: fixed (`42916d3`). | `git grep` | sweep, one commit per repository |
