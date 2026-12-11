@@ -25,7 +25,7 @@ release. "Proven" below means a named test or measurement that ran; "not proven"
 | Ideogram 4.6 in the registry: `QuantumPublish/docs/models.md` says "published" while the live catalogue has no `ideogram-4.6` and its repository answers 401 (private or absent): which is true | catalogue sequence 20 |
 | Rewriter shared in QuantumKit: not done. App-side common code is 55 of 283 lines; the nine differences are in the two engines, which cannot link `QuantumModels` (SwiftUI). Sharing needs a Foundation-only Kit product and two calls: tokenizer load strictness / class guard, and the accepted model ids (QIS accepts `stylus-4b`, QMC does not) | `QuantumKit/build/agents/n-c7/REPORT.md` |
 | Delete `$QUANTUM_DEV_DATA/QuantumStore` (36 KB): empty store left by the move | Store section below |
-| Content filter (ADR 0008): false-positive corpus and threshold; FLUX.3 klein stays behind it | release blocker 1 |
+| Content filter (ADR 0008): false-positive corpus and threshold; FLUX.3 klein (published 2026-12-11, `contentFilter: required`) stays behind it | release blocker 1 |
 | Developer ID, HF sign-in in Portal (mockup), Portal "Verify models" entry (mockup), relocation lock scope (spec amendment), QMC "does not fit in memory" warning (mockup) | findings A4, A11, A8 |
 | Gemma rewriter retired 2026-12-11 (done in the working trees, not committed): catalogue sequence 30 without `gemma-4-e4b-it`, org collection synced, HF repo `quantum-suite/Gemma-4-E4B-it-Quantum-MLX` deleted (owner decision; record in `build/agents/gemma-out/gemma-repo-record.json`), recipe, docs row, tests and Portal fixtures removed or switched to `stylus-4b`, `apps.json` sequence 11 (QIS and QMC require `stylus-4b`). Still open: the Real-ESRGAN entries no app requires any more | `QuantumPublish/docs/models.md` |
 
@@ -83,7 +83,7 @@ of the following.
 
 1. **Content filter (ADR 0008)** — the image classifier does not exist. (`QuantumKit`'s `QuantumSafety` product now holds one
    thing only, Stylus's minors input guard, ADR 0008 Amendment 2; it is not this filter and does not lift this blocker.) Krea 2 Turbo and its nine styles are in the QIS
-   requirements and their licence requires the filter; FLUX.3 klein too. Needs the false-positive benchmark and the
+   requirements and their licence requires the filter; FLUX.3 klein too (published and in the requirements since 2026-12-11). Needs the false-positive benchmark and the
    user's threshold (Amendment 1). Unchanged.
 2. **Stylus** — the apps ship with Stylus as their rewriter (done in the working trees of 2026-12-11, not committed: both
    require `stylus-4b`, `gemma-4-e4b-it` is gone from them). v1.5 measures 894/905 held-out refusals (98.8 %) and 139/141
@@ -149,8 +149,8 @@ of the following.
 - Open, report-only defects (A18): `AppModel.swift:286` `fatalError` when the library database cannot be opened (crash at
   every launch, no message); `LTXWeights.swift:54` a missing tensor in an LTX file kills the engine (job fails with a
   signal message).
-- Content filter (ADR 0008): not started; required before any public release. FLUX.3 klein: unchanged (engine and footprints
-  done; missing = requirements row, publication, content filter, Portal HF sign-in).
+- Content filter (ADR 0008): not started; required before any public release. FLUX.3 klein: published 2026-12-11 (public repo, click-through, `contentFilter: required`, catalogue
+  sequence 34, requirements row done; render check pending, content filter still missing; no Portal HF sign-in needed).
 - H3-Image and Anima local conversion: complete in code, never run on real weights; the models were removed from the store.
 - Tests: 63 `XCTSkip` sites remain; 33 hits of the old snapshot path `$QUANTUM_DEV_DATA/AI Models/Diffusion` (A15 open).
   LTX goldens and bench defaults still read `$QUANTUM_DEV_DATA/QFM`.
@@ -225,7 +225,7 @@ of the following.
 - Portal: HF sign-in for gated repositories; signature pin and notarized releases once Developer ID exists; a first real
   app update through the release channel.
 - Kit: `QuantumSafety` (blocker 1); the `leases/` temporary-file defect (store section).
-- Publish: FLUX.3 klein, Ideogram 4.6, Stylus 4B (staged); mixed-precision q4e deferred. Published and verified on
+- Publish: Ideogram 4.6, Stylus 4B (staged); FLUX.3 klein published 2026-12-11 (q8, q6, q4; render check pending); mixed-precision q4e deferred. Published and verified on
   2026-12-10: LTX-2.5 Distilled (q8, q6, q4; release 2), Krea 2 styles, re-emitted manifests with `provenance.sources[]`
   (`f11a4b0`). Registry rows for Wan, SkyReels and MiniMax H3 video describe models no engine runs today.
 
