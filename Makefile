@@ -1,6 +1,10 @@
 VERSION := $(shell cat VERSION)
 # CFBundleVersion: one integer, the repo's commit count (monotonic on this branch). Override with BUILD=<n>.
 BUILD ?= $(shell git rev-list --count HEAD)
+# QuantumPrerelease: the test-version marker of this build (`rc.1`), read by the in-app update check. Empty for a final: `make app PRERELEASE=`.
+PRERELEASE ?= rc.1
+# QuantumPrerelease: the test-version marker of this build (`rc.1`). Empty for a final: `make app PRERELEASE=`.
+PRERELEASE ?= rc.1
 APP := dist/Quantum Portal.app
 
 .PHONY: help sync test app dmg dmg-background dmg-preview run clean
@@ -30,7 +34,7 @@ app: sync
 	cp -R "$$(swift build -c release --show-bin-path)"/*.bundle "$(APP)/Contents/Resources/"
 	cp assets/icons/icon.icns "$(APP)/Contents/Resources/AppIcon.icns"
 	test -n "$(BUILD)" || { echo "BUILD is empty (git rev-list --count HEAD failed)" >&2; exit 1; }
-	sed -e 's/__VERSION__/$(VERSION)/g' -e 's/__BUILD__/$(BUILD)/g' Info.plist > "$(APP)/Contents/Info.plist"
+	sed -e 's/__VERSION__/$(VERSION)/g' -e 's/__BUILD__/$(BUILD)/g' -e 's/__PRERELEASE__/$(PRERELEASE)/g' Info.plist > "$(APP)/Contents/Info.plist"
 	codesign --force --deep -s - "$(APP)"
 	@echo "Built $(APP) $(VERSION) (build $(BUILD))"
 

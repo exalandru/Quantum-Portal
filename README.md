@@ -74,9 +74,9 @@ huggingface.co only. The suite is free and open source, and stays so.
    with `xattr -dr com.apple.quarantine "/Applications/Quantum Portal.app"`.
 3. Launch the Portal, open **Apps** and install the apps you want, then open **Models** to install their models.
 
-The first release is a release candidate (`v1.0.0-rc.1`, published as a GitHub pre-release). The Portal's installer reads
-only final releases of each app (a pre-release or a tag such as `v1.1.0-rc.1` is not offered): until the first final release of an app exists, download its disk image from the app's releases
-page instead.
+The first release is a release candidate (`v1.0.0-rc.1`, published as a GitHub pre-release). The Portal offers release candidates of the apps
+(`v1.1.0-rc.1`, shown as **1.1.0 RC 1**) while **Settings → Updates → Test versions** is on, which it is by default. Turn it off to be offered
+final releases only; a release candidate you installed is then updated to the final when it ships, never downgraded.
 
 ## Where your files are
 

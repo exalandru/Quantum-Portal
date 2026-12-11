@@ -72,6 +72,55 @@ exalandru.com reads the same `releases/latest` endpoint.
 - Reconsider a generated index (HF dataset or a JSON on exalandru.com, both derived from GitHub releases at
   build time) only if the GitHub API limit or availability becomes a measured problem.
 
+## Amendment 2026-12-11 — the in-app update notice, and the test-version marker
+
+Decided by the owner: Portal is an optional hub, never pushed; apps only notify.
+- **Notice**: every suite app (QIS, QU, QMC, QME) shows one small "Update available · <version>" item in its status bar, no window,
+  no sound. Click: Quantum Portal when installed (`com.exalandru.portal`), else the app's page on exalandru.com. Right-click: hide that
+  release. The logic is QuantumKit's Foundation-only `QuantumUpdates` product; apps only draw the item.
+- **Source**: the app repository's GitHub Releases, as the Portal reads them (`releases/latest`'s drafts and releases without a `.dmg`
+  are ignored the same way). The apps ask the list endpoint (`releases?per_page=30`) because `releases/latest` hides pre-releases, which
+  the test-version channel needs; one request holds both channels.
+- **Frequency and silence**: at most one request a day (a failed one counts), in the background, never an error or a retry loop.
+  Off switch: Settings where the app has one (QIS, QMC), else `defaults write com.exalandru.<app> quantum.updateCheck.enabled -bool NO`.
+- **Test versions** (pre-releases, `rc`): ON by default in v1, user-switchable (`quantum.updateCheck.testVersions`, Settings in QIS and
+  QMC). A build running `1.1.0-rc.1` is offered `1.1.0-rc.2` and `1.1.0`; with test versions off, only finals.
+- **Running version**: `CFBundleShortVersionString` (`1.1.0`, always a plain triple) plus the Info.plist key **`QuantumPrerelease`**
+  (`rc.1`; empty for a final), set by every build (`PRERELEASE ?= rc.1` in the Makefiles and `scripts/build-app.sh`, substituted for
+  `__PRERELEASE__` next to `__BUILD__`). `CFBundleVersion` is the commit count and carries no meaning for comparison. To cut a final
+  release, build with `PRERELEASE=` (empty). Comparison is semver 2.0 (`1.1.0-rc.1 < 1.1.0-rc.2 < 1.1.0`).
+- **Test seams** (unset in production): `QUANTUM_UPDATE_FAKE_LATEST=<tag>` makes the check answer that tag from memory (no network, no
+  stored state); `QUANTUM_FAKE_PORTAL=present|absent` overrides the Portal lookup.
+- The Portal's own update logic now offers test versions too: see the next amendment.
+
+## Amendment 2026-12-11 — channels: finals and test versions (`-rc.N`)
+
+Owner decision. The Portal installs and updates release candidates of the suite apps.
+
+- **Version model** (`AppVersion`): a numeric core plus an optional `-rc.N`. Order is semver: `1.1.0-rc.1 < 1.1.0-rc.2 < 1.1.0`, the RC
+  number compared numerically (`rc.2 < rc.10`). Only `rc.N` is a known pre-release; any other tag (`-beta.1`, `-rc`, `-rc.x`, `+meta`) is not a
+  version: it cannot be ordered, is skipped in a release list and is "not installable" when it is all there is. Displayed as `1.1.0 RC 1`.
+- **Installed version**: `CFBundleShortVersionString` (`1.1.0`) plus the Info.plist key `QuantumPrerelease` (`rc.1`; absent or empty = final),
+  the same key the apps and the QuantumKit update notice use. `CFBundleVersion` (integer build) plays no part. The installer checks that the
+  disk image's bundle (short version + key) equals the release tag, so an RC tag whose app was built without the key is refused
+  (`wrongVersion`), and refuses a downgrade by the same order (`rc.2` over `rc.1`; an RC to its final is an update).
+- **Channels** (`ReleaseChannel`), chosen by the setting **Settings → Updates → Test versions**, stored in `UserDefaults`
+  (`testVersions`), **ON by default for v1**:
+  - ON (`includingPrereleases`): the Portal reads the release list (`releases?per_page=100`, ETag-cached, the same request as the changelog),
+    skips drafts and non-version tags, and offers the **highest version** among finals and RCs (not the newest date). A final beats its own RCs.
+  - OFF (`final`): `releases/latest` as before; GitHub pre-releases and `-rc.N` tags are never offered.
+  - An update is offered only when the offered version is higher than the installed one, so a final user with ON is offered `1.1.0-rc.1` over `1.0.0`,
+    and with OFF keeps `1.0.0`; an RC user with OFF is offered the final when it ships and never a downgrade to an older final.
+    Changing the setting re-checks at once.
+- **UI**: the version chip, list row, Update/Get button, notes header, quit sheet, progress lines, Activity and Changelog show `1.1.0 RC 1`; an RC
+  chip is accent-coloured. Portal's own build sets `QuantumPrerelease` (`PRERELEASE ?= rc.1` in the Makefile, `__PRERELEASE__` in Info.plist) and its
+  status bar reads `1.0.0 RC 1`.
+- **Test seam** (scratch runs; never the owner's prefs, store or GitHub): launch arguments `--defaults-suite <name>` (cfprefsd ignores
+  `CFFIXED_USER_HOME`, so preferences need their own suite), `--release-feed <dir>` (`<repo>.latest.json` and `<repo>.releases.json`; missing = 404;
+  release cache in `<dir>/cache`) and `--installed-versions <file>` (`{"com.exalandru.qis":"1.1.0-rc.1"}`), with `QP_STORE_ROOT` and `QP_ACTIVITY_FILE`.
+  Download URLs are still restricted to `github.com/exalandru/<repo>/releases/download/`.
+- Not changed: Portal does not update itself.
+
 ## Consequences
 - + One update UI for apps and models, coherent versions across the suite.
 - − Release pipeline per app: build, sign (Developer ID), notarize, staple, upload, update
@@ -85,7 +134,7 @@ exalandru.com reads the same `releases/latest` endpoint.
 - Tampered asset (bad sha256, wrong signer) is refused — automated test in the Portal.
 
 ## Open questions
-- Beta channel exposure in V1 or later.
+- Whether the default of Test versions becomes OFF after v1 (it is ON for v1 by owner decision).
 - Whether apps should migrate to Sparkle once the Portal is not the main entry point.
 
 ## References

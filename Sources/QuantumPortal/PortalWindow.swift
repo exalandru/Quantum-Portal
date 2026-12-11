@@ -80,6 +80,6 @@ struct StatusBar: View {
     }
 
     static var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        AppVersion.installedString(plist: Bundle.main.infoDictionary as NSDictionary?).map(AppVersion.label) ?? "dev"   // 1.0.0 RC 1
     }
 }

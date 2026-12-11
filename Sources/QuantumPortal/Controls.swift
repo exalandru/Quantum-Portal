@@ -164,7 +164,7 @@ struct AppOperationStrip: View {
                     QIconButton(symbol: "xmark", kind: .row, help: "Cancel \u{2014} keeps the partial download so it can resume",
                                 enabled: state.phase == .running(.downloading), action: onCancel)
                 }
-                Text("\(state.isUpdate ? "Updating to" : "Installing") \(state.version) \u{00B7} \(AppInstallCenter.caption(state))")
+                Text("\(state.isUpdate ? "Updating to" : "Installing") \(AppVersion.label(state.version)) \u{00B7} \(AppInstallCenter.caption(state))")
                     .font(Theme.mono).foregroundStyle(Theme.muted)
             }
         }

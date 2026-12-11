@@ -234,6 +234,37 @@ final class InstallerTests: XCTestCase {
         assertUntouched(r)
     }
 
+    func testRcReleaseInstallsOnlyWhenTheBundleCarriesTheSameRcMarker() async throws {
+        var r = rig()
+        r.release.version = "2.0.0-rc.1"; r.release.tag = "v2.0.0-rc.1"
+        r.inspector.newInfo.version = "2.0.0-rc.1"          // short version 2.0.0 + QuantumPrerelease rc.1
+        _ = try await r.installer.install(app: app, release: r.release, target: .replace(target))
+        XCTAssertEqual(marker(target), "new")
+    }
+
+    func testRcTagWithAFinalBundleOrAnotherRcRefused() async throws {
+        var r = rig()
+        r.release.version = "2.0.0-rc.1"; r.release.tag = "v2.0.0-rc.1"
+        r.inspector.newInfo.version = "2.0.0"               // built without QuantumPrerelease
+        await assertError(.wrongVersion(expected: "2.0.0-rc.1", found: "2.0.0"), r)
+        r.inspector.newInfo.version = "2.0.0-rc.2"
+        await assertError(.wrongVersion(expected: "2.0.0-rc.1", found: "2.0.0-rc.2"), r)
+        assertUntouched(r)
+    }
+
+    func testRcDowngradeRefusedButRcToFinalAllowed() async throws {
+        var r = rig()
+        r.release.version = "2.0.0-rc.1"; r.release.tag = "v2.0.0-rc.1"
+        r.inspector.newInfo.version = "2.0.0-rc.1"
+        r.inspector.oldInfo.version = "2.0.0-rc.2"
+        await assertError(.downgrade(installed: "2.0.0-rc.2", offered: "2.0.0-rc.1"), r)
+        assertUntouched(r)
+        let ok = rig()                                       // installed 1.0.0 -> final 2.0.0 after an rc: fine
+        ok.inspector.oldInfo.version = "2.0.0-rc.3"
+        _ = try await ok.installer.install(app: app, release: ok.release, target: .replace(target))
+        XCTAssertEqual(marker(target), "new")
+    }
+
     func testInvalidSignatureRefused() async throws {
         let r = rig()
         r.inspector.signatureError = .signatureInvalid("a sealed resource is missing")

@@ -114,7 +114,7 @@ private struct AppRunningRow: View {
         RowCard {
             ActivityIcon(symbol: "arrow.down.to.line", color: Theme.accent)
             VStack(alignment: .leading, spacing: Theme.s1) {
-                Text("\(state.isUpdate ? "Updating" : "Installing") \(portal.appOps.displayName(appId)) to \(state.version)")
+                Text("\(state.isUpdate ? "Updating" : "Installing") \(portal.appOps.displayName(appId)) to \(AppVersion.label(state.version))")
                     .font(Theme.fontMD(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
                 HStack(spacing: Theme.s2) {
                     QProgressBar(fraction: state.fraction)

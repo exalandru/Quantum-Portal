@@ -16,6 +16,10 @@ public struct AppRelease: Sendable, Hashable {
         self.version = version; self.tag = tag; self.dmgURL = dmgURL; self.dmgName = dmgName
         self.size = size; self.sha256 = sha256; self.notes = notes; self.publishedAt = publishedAt
     }
+
+    /// The parsed version; the parser only admits releases whose tag parses.
+    public var appVersion: AppVersion? { AppVersion(version) }
+    public var isPrerelease: Bool { appVersion?.isPrerelease ?? false }
 }
 
 /// What the Portal knows about the release of one app.
@@ -70,14 +74,40 @@ public struct URLSessionFetcher: HTTPFetching {
 
 public enum ReleaseParser {
     /// Parses a `releases/latest` body. `repo` is the repository the answer must belong to.
-    public static func parse(_ data: Data, owner: String, repo: String) -> ReleaseLookup {
+    /// With the `.final` channel a draft or pre-release is "no release"; with `.includingPrereleases` an `-rc.N` is offered.
+    public static func parse(_ data: Data, owner: String, repo: String, channel: ReleaseChannel = .final) -> ReleaseLookup {
         guard let any = try? JSONSerialization.jsonObject(with: data), let o = any as? [String: Any] else {
             return .notInstallable("unreadable release data")
         }
-        if (o["draft"] as? Bool) == true || (o["prerelease"] as? Bool) == true { return .noRelease }
+        return parseRelease(o, owner: owner, repo: repo, channel: channel)
+    }
+
+    /// Parses a `releases?per_page=100` body into the newest installable offer for `channel`:
+    /// drafts are ignored, tags that are not versions cannot be ordered and are skipped, and with `.final`
+    /// every pre-release (flagged by GitHub or tagged `-rc.N`) is skipped. Highest version wins, not newest date.
+    public static func select(_ data: Data, owner: String, repo: String, channel: ReleaseChannel) -> ReleaseLookup {
+        guard let any = try? JSONSerialization.jsonObject(with: data), let list = any as? [[String: Any]] else {
+            return .notInstallable("unreadable release data")
+        }
+        var best: (version: AppVersion, object: [String: Any])?
+        var skippedTags = 0
+        for o in list {
+            if (o["draft"] as? Bool) == true { continue }
+            guard let tag = o["tag_name"] as? String else { continue }
+            guard let v = AppVersion(tag.hasPrefix("v") ? String(tag.dropFirst()) : tag) else { skippedTags += 1; continue }
+            if channel == .final, v.isPrerelease || (o["prerelease"] as? Bool) == true { continue }
+            if best == nil || v > best!.version { best = (v, o) }
+        }
+        guard let best else { return skippedTags > 0 ? .notInstallable("no release tag is a version") : .noRelease }
+        return parseRelease(best.object, owner: owner, repo: repo, channel: channel)
+    }
+
+    static func parseRelease(_ o: [String: Any], owner: String, repo: String, channel: ReleaseChannel) -> ReleaseLookup {
+        if (o["draft"] as? Bool) == true { return .noRelease }
         guard let tag = o["tag_name"] as? String else { return .notInstallable("release has no tag") }
         let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
-        guard DottedVersion(version) != nil else { return .notInstallable("tag \(tag) is not a version") }
+        guard let parsed = AppVersion(version) else { return .notInstallable("tag \(tag) is not a version") }
+        if channel == .final, parsed.isPrerelease || (o["prerelease"] as? Bool) == true { return .noRelease }
 
         let assets = (o["assets"] as? [[String: Any]]) ?? []
         let dmgs = assets.filter { (($0["name"] as? String) ?? "").lowercased().hasSuffix(".dmg") }
@@ -138,7 +168,7 @@ public actor ReleaseClient {
     private let cacheDir: URL
     private let userAgent: String
     private let now: @Sendable () -> Date
-    private var memo: [String: (at: Date, result: ReleaseLookup)] = [:]
+    private var memo: [String: (at: Date, result: ReleaseLookup)] = [:]   // key: repo, or repo + "+pre"
 
     public init(owner: String = AppsCatalogue.githubOwner, fetcher: any HTTPFetching = URLSessionFetcher(),
                 cacheDir: URL = ReleaseClient.defaultCacheDir(), userAgent: String,
@@ -154,13 +184,25 @@ public actor ReleaseClient {
     }
 
     /// `force` is the explicit "Check for Updates"; otherwise a repo is asked at most once per 10 minutes.
-    public func latest(repo: String, force: Bool) async -> ReleaseLookup {
-        if !force, let m = memo[repo], now().timeIntervalSince(m.at) < Self.minimumInterval { return m.result }
-        let result = await query(repo: repo)
+    /// `channel` `.final` asks `releases/latest`; `.includingPrereleases` reads the release list and offers the highest version.
+    public func latest(repo: String, force: Bool, channel: ReleaseChannel = .final) async -> ReleaseLookup {
+        let key = channel == .final ? repo : repo + "+pre"
+        if !force, let m = memo[key], now().timeIntervalSince(m.at) < Self.minimumInterval { return m.result }
+        let result: ReleaseLookup
+        switch channel {
+        case .final: result = await query(repo: repo)
+        case .includingPrereleases:
+            switch await listBody(repo: repo) {
+            case .body(let data): result = ReleaseParser.select(data, owner: owner, repo: repo, channel: channel)
+            case .empty: result = .noRelease
+            case .rateLimited(let reset): result = .rateLimited(resetAt: reset)
+            case .failed(let message): result = .network(message)
+            }
+        }
         // A rate limit or network error is not remembered: the next launch or explicit check asks again.
         switch result {
         case .rateLimited, .network: break
-        default: memo[repo] = (now(), result)
+        default: memo[key] = (now(), result)
         }
         return result
     }
@@ -215,12 +257,13 @@ public actor ReleaseClient {
     private func allBodyURL(_ repo: String) -> URL { cacheDir.appendingPathComponent("\(repo).all.json") }
     private func allEtagURL(_ repo: String) -> URL { cacheDir.appendingPathComponent("\(repo).all.etag") }
 
-    /// Every published release of `repo`, newest first (the changelog sheet). Same headers, ETag cache and
-    /// rate-limit handling as `latest`; a repository without releases (404) is an empty list.
-    public func allReleases(repo: String) async -> ChangelogLookup {
+    enum ListBody { case body(Data), empty, rateLimited(Date?), failed(String) }
+
+    /// The raw `releases?per_page=100` answer (ETag cached; a failed request falls back to the cached body).
+    func listBody(repo: String) async -> ListBody {
         guard AppsCatalogue.isValidRepo(repo),
               let url = URL(string: "https://api.github.com/repos/\(owner)/\(repo)/releases?per_page=100") else {
-            return .network("invalid repository name")
+            return .failed("invalid repository name")
         }
         var req = URLRequest(url: url)
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
@@ -230,17 +273,14 @@ public actor ReleaseClient {
         if cachedBody != nil, let etag = try? String(contentsOf: allEtagURL(repo), encoding: .utf8), !etag.isEmpty {
             req.setValue(etag, forHTTPHeaderField: "If-None-Match")
         }
-        func fromCache() -> ChangelogLookup? {
-            guard let cachedBody, let list = ReleaseParser.parseAll(cachedBody) else { return nil }
-            return .releases(list)
-        }
         let data: Data, http: HTTPURLResponse
         do { (data, http) = try await fetcher.fetch(req) } catch {
-            return fromCache() ?? .network((error as? URLError)?.localizedDescription ?? "\(error)")
+            if let cachedBody { return .body(cachedBody) }
+            return .failed((error as? URLError)?.localizedDescription ?? "\(error)")
         }
         switch http.statusCode {
         case 200:
-            guard let list = ReleaseParser.parseAll(data) else { return .network("unreadable release data") }
+            guard ReleaseParser.parseAll(data) != nil else { return .failed("unreadable release data") }
             try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
             try? data.write(to: allBodyURL(repo), options: .atomic)
             if let etag = http.value(forHTTPHeaderField: "ETag") {
@@ -248,18 +288,30 @@ public actor ReleaseClient {
             } else {
                 try? FileManager.default.removeItem(at: allEtagURL(repo))
             }
-            return .releases(list)
+            return .body(data)
         case 304:
-            return fromCache() ?? .network("HTTP 304 without a cached answer")
+            guard let cachedBody else { return .failed("HTTP 304 without a cached answer") }
+            return .body(cachedBody)
         case 404:
             try? FileManager.default.removeItem(at: allBodyURL(repo))
             try? FileManager.default.removeItem(at: allEtagURL(repo))
-            return .releases([])
+            return .empty
         case 403, 429:
             let reset = http.value(forHTTPHeaderField: "X-RateLimit-Reset").flatMap(TimeInterval.init).map { Date(timeIntervalSince1970: $0) }
-            return .rateLimited(resetAt: reset)
+            return .rateLimited(reset)
         default:
-            return .network("HTTP \(http.statusCode)")
+            return .failed("HTTP \(http.statusCode)")
+        }
+    }
+
+    /// Every published release of `repo`, newest first (the changelog sheet). Same headers, ETag cache and
+    /// rate-limit handling as `latest`; a repository without releases (404) is an empty list.
+    public func allReleases(repo: String) async -> ChangelogLookup {
+        switch await listBody(repo: repo) {
+        case .body(let data): return ReleaseParser.parseAll(data).map { .releases($0) } ?? .network("unreadable release data")
+        case .empty: return .releases([])
+        case .rateLimited(let reset): return .rateLimited(resetAt: reset)
+        case .failed(let message): return .network(message)
         }
     }
 }

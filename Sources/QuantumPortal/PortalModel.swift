@@ -95,14 +95,34 @@ final class PortalModel {
     @ObservationIgnored private let activityURL: URL
     @ObservationIgnored private let tokenStore = HFTokenStore()
     @ObservationIgnored private let tokenCache = HFTokenCache()
-    @ObservationIgnored private let locator: any AppLocator = WorkspaceAppLocator()
+    @ObservationIgnored private let locator: any AppLocator
     @ObservationIgnored private var started = false
     @ObservationIgnored private var installSweepDone = false   // installs start only after the launch sweep
-    @ObservationIgnored private let releaseClient = ReleaseClient(userAgent: PortalModel.version)
+    @ObservationIgnored private let releaseClient: ReleaseClient
+    @ObservationIgnored private let preferences: PortalPreferences
+    /// Settings → "Test versions": offer `-rc.N` pre-releases next to finals. ON by default (v1).
+    var testVersions: Bool {
+        didSet {
+            guard testVersions != oldValue else { return }
+            preferences.testVersions = testVersions
+            Task { await refreshReleases(force: true) }
+        }
+    }
     @ObservationIgnored private var justInstalled: [String: InstalledApp] = [:]   // by bundle id, until Launch Services catches up
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
 
     init() {
+        let seam = TestSeam(arguments: ProcessInfo.processInfo.arguments)
+        let prefs = PortalPreferences(defaults: seam.userDefaults)
+        preferences = prefs
+        testVersions = prefs.testVersions
+        if let feed = seam.releaseFeed {
+            releaseClient = ReleaseClient(fetcher: FileFeedFetcher(directory: feed), cacheDir: feed.appendingPathComponent("cache"),
+                                          userAgent: PortalModel.version)
+        } else {
+            releaseClient = ReleaseClient(userAgent: PortalModel.version)
+        }
+        locator = seam.installedVersions.flatMap { FixtureAppLocator(file: $0) } ?? WorkspaceAppLocator()
         let h = StoreHost()
         host = h
         storeRoot = h.root
@@ -366,8 +386,9 @@ final class PortalModel {
     func refreshReleases(force: Bool) async {
         guard let apps else { return }
         let client = releaseClient
+        let channel = preferences.channel
         let found = await withTaskGroup(of: (String, ReleaseLookup).self) { group in
-            for app in apps.apps { group.addTask { (app.appId, await client.latest(repo: app.githubRepo, force: force)) } }
+            for app in apps.apps { group.addTask { (app.appId, await client.latest(repo: app.githubRepo, force: force, channel: channel)) } }
             var out: [String: ReleaseLookup] = [:]
             for await (id, lookup) in group { out[id] = lookup }
             return out
@@ -407,7 +428,7 @@ final class PortalModel {
         for app in apps.apps {
             var located = locator.locate(bundleId: app.bundleId)
             if let j = justInstalled[app.bundleId] {
-                let have = located?.version.flatMap(DottedVersion.init), mine = j.version.flatMap(DottedVersion.init)
+                let have = located?.version.flatMap(AppVersion.init), mine = j.version.flatMap(AppVersion.init)
                 if located == nil || (have != nil && mine != nil && have! < mine!) { located = j }
             }
             if let found = located {
@@ -432,7 +453,7 @@ final class PortalModel {
     func requestInstall(_ row: AppRow) {
         guard installSweepDone, let release = row.release, !appOps.isBusy(row.id) else { return }
         guard row.entry.bundleId != Bundle.main.bundleIdentifier else {
-            notice = Notice(style: .info, text: "Quantum Portal does not update itself yet. Version \(release.version) is available on GitHub.")
+            notice = Notice(style: .info, text: "Quantum Portal does not update itself yet. Version \(AppVersion.label(release.version)) is available on GitHub.")
             return
         }
         let target: InstallTarget
@@ -470,11 +491,11 @@ final class PortalModel {
     }
 
     private func finish(_ o: AppInstallCenter.Outcome) {
-        let name = o.job.app.displayName, version = o.job.release.version
+        let name = o.job.app.displayName, version = AppVersion.label(o.job.release.version)
         var entry = ActivityEntry(kind: .appInstall, result: .ok, title: "", bytes: o.job.release.size, duration: o.duration)
         switch o.result {
         case .ok(let r):
-            justInstalled[o.job.app.bundleId] = InstalledApp(url: r.installedURL, version: version)
+            justInstalled[o.job.app.bundleId] = InstalledApp(url: r.installedURL, version: o.job.release.version)
             entry.title = o.job.isUpdate ? "\(name) updated to \(version)" : "\(name) \(version) installed"
             var text = entry.title + "."
             if !r.oldBundleTrashed, let old = r.oldBundle { text += " The old version could not be moved to the Trash; it is at \(old.path)." }

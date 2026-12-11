@@ -19,6 +19,7 @@ struct SettingsSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.s3) {
                     storeSection
+                    updatesSection
                     huggingFaceSection
                     catalogueSection
                     aboutSection
@@ -105,6 +106,24 @@ struct SettingsSheet: View {
                 Spacer(minLength: 0)
                 Button { Task { await portal.refresh() } } label: { QButtonLabel(symbol: "arrow.clockwise", title: "Refresh now") }
                     .buttonStyle(QButtonStyle()).disabled(portal.refreshing)
+            }
+        }
+    }
+
+    var updatesSection: some View {
+        @Bindable var portal = portal
+        return section("Updates") {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.s2) {
+                VStack(alignment: .leading, spacing: Theme.s1) {
+                    Text("Test versions").font(Theme.fontSM(.semibold)).foregroundStyle(Theme.text)
+                    Text(portal.testVersions
+                         ? "Offers the newest release of each app, including release candidates (1.1.0 RC 1)."
+                         : "Offers final releases only. A release candidate you installed is updated to the final when it ships.")
+                        .font(Theme.fontXS()).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                QTag(portal.testVersions ? "On" : "Off", style: portal.testVersions ? .acc : .plain)
+                Toggle("Test versions", isOn: $portal.testVersions).labelsHidden().toggleStyle(.switch)
             }
         }
     }

@@ -17,7 +17,7 @@ struct ChangelogSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             SheetHead(iconAppId: appId, title: "\(row?.entry.displayName ?? appId) \u{2014} Changelog") {
-                if let v = installedVersion { QTag("Installed v\(v)", mono: true) }
+                if let v = installedVersion { QTag("Installed v\(AppVersion.label(v))", mono: true) }
             }
             Divider().overlay(Theme.lineSoft)
             ScrollView {
@@ -78,7 +78,7 @@ struct ChangelogSheet: View {
     func releaseSection(_ r: ChangelogRelease, isLatest: Bool) -> some View {
         VStack(alignment: .leading, spacing: Theme.s2) {
             HStack(spacing: Theme.s2) {
-                Text("v\(r.version)").font(Theme.fontMD(.semibold)).foregroundStyle(Theme.text)
+                Text("v\(AppVersion.label(r.version))").font(Theme.fontMD(.semibold)).foregroundStyle(Theme.text)
                 if let date = Self.date(r.publishedAt) { Text(date).font(Theme.fontXS()).foregroundStyle(Theme.faint) }
                 if isInstalled(r) { QTag("Installed", style: .live, icon: "checkmark") }
                 if isLatest { QTag("Latest", style: .acc) }
@@ -96,7 +96,7 @@ struct ChangelogSheet: View {
 
     func isInstalled(_ r: ChangelogRelease) -> Bool {
         guard let installed = installedVersion else { return false }
-        if let a = DottedVersion(installed), let b = DottedVersion(r.version) { return a == b }
+        if let a = AppVersion(installed), let b = AppVersion(r.version) { return a == b }
         return installed == r.version
     }
 

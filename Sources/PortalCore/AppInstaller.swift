@@ -68,7 +68,7 @@ public enum AppInstallError: Error, Equatable, Sendable, LocalizedError {
         case .wrongBundleId(let e, let f): return "The app in the disk image is \(f ?? "unnamed"), expected \(e)."
         case .wrongVersion(let e, let f): return "The app in the disk image is version \(f ?? "unknown"), expected \(e)."
         case .signatureInvalid(let m): return "The app's signature is not valid: \(m)"
-        case .downgrade(let i, let o): return "Version \(o) is older than the installed \(i); not installing."
+        case .downgrade(let i, let o): return "Version \(AppVersion.label(o)) is older than the installed \(AppVersion.label(i)); not installing."
         case .isRunning(let n): return "\(n) is still running."
         case .targetExists(let p): return "\(p) already exists."
         case .replaceFailed(let m): return "The app could not be replaced (the old version was kept): \(m)"
@@ -200,7 +200,7 @@ public struct AppInstaller: Sendable {
         let source = apps[0]
         let found = inspector.info(of: source)
         guard found.bundleId == app.bundleId else { throw AppInstallError.wrongBundleId(expected: app.bundleId, found: found.bundleId) }
-        guard let v = found.version.flatMap(DottedVersion.init), let want = DottedVersion(release.version), v == want else {
+        guard let v = found.version.flatMap(AppVersion.init), let want = AppVersion(release.version), v == want else {
             throw AppInstallError.wrongVersion(expected: release.version, found: found.version)
         }
         try inspector.verifySignature(of: source, teamID: requiredTeamID)
@@ -210,7 +210,7 @@ public struct AppInstaller: Sendable {
         case .replace(let url):
             destination = url
             replacing = files.exists(url)
-            if replacing, let have = inspector.info(of: url).version.flatMap(DottedVersion.init), have > want {
+            if replacing, let have = inspector.info(of: url).version.flatMap(AppVersion.init), have > want {
                 throw AppInstallError.downgrade(installed: have.description, offered: release.version)
             }
         case .new(let dir):
@@ -231,7 +231,7 @@ public struct AppInstaller: Sendable {
             try files.copyBundle(source, to: copy)
             // The copy is what runs: check it again.
             let c = inspector.info(of: copy)
-            guard c.bundleId == app.bundleId, c.version.flatMap(DottedVersion.init) == want else {
+            guard c.bundleId == app.bundleId, c.version.flatMap(AppVersion.init) == want else {
                 throw AppInstallError.wrongVersion(expected: release.version, found: c.version)
             }
             try inspector.verifySignature(of: copy, teamID: requiredTeamID)
@@ -355,7 +355,7 @@ public struct SecurityBundleInspector: BundleInspecting {
         // Read from disk each time: `Bundle(url:)` caches by path and would report a replaced bundle's old Info.plist.
         let plist = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
         return BundleInfo(bundleId: plist?["CFBundleIdentifier"] as? String,
-                          version: plist?["CFBundleShortVersionString"] as? String)
+                          version: AppVersion.installedString(plist: plist))
     }
 
     public func verifySignature(of app: URL, teamID: String?) throws {

@@ -70,8 +70,8 @@ public enum Library {
             var update: String?
             if let found = installedVersions[app.bundleId] {
                 state = .installed(version: found ?? "")
-                if let found, let release = releases[app.appId]?.release, let have = DottedVersion(found),
-                   let want = DottedVersion(release.version), want > have { update = release.version }
+                if let found, let release = releases[app.appId]?.release, let have = AppVersion(found),
+                   let want = AppVersion(release.version), want > have { update = release.version }
             } else {
                 state = .notInstalled
             }

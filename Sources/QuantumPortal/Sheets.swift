@@ -247,11 +247,11 @@ struct QuitSheet: View {
         let app = request.job.app
         SheetFrame {
             SheetHead(iconAppId: app.appId, title: "Quit \(app.displayName) to update") {
-                QTag("v\(request.job.release.version)", mono: true)
+                QTag("v\(AppVersion.label(request.job.release.version))", style: request.job.release.isPrerelease ? .acc : .plain, mono: true)
             }
             VStack(alignment: .leading, spacing: Theme.s3) {
                 QBanner(style: .info) {
-                    Text("\(app.displayName) is running. Quit & Update closes it, then installs version \(request.job.release.version). Unsaved work in the app may ask you to save first; if it does not quit within 15 seconds the update stops and nothing changes.")
+                    Text("\(app.displayName) is running. Quit & Update closes it, then installs version \(AppVersion.label(request.job.release.version)). Unsaved work in the app may ask you to save first; if it does not quit within 15 seconds the update stops and nothing changes.")
                 }
             }
             .padding(.horizontal, Theme.s4).padding(.bottom, Theme.s3)

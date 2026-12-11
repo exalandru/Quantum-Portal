@@ -304,8 +304,9 @@ the suite or changes its model needs, with a Portal release.
 
 **Releases** come from each app's own repository, the same source exalandru.com uses:
 `GET https://api.github.com/repos/exalandru/<githubRepo>/releases/latest` (conditional with `ETag`;
-no token). The Portal reads `tag_name` (leading `v` stripped, dotted numeric version required), `draft`
-and `prerelease` (either true → ignored), and picks the asset whose `name` ends in `.dmg`
+no token). With **Test versions** on (default in v1) it reads the list `…/releases?per_page=100` instead and takes the highest version
+among finals and `-rc.N` pre-releases (ADR 0005, amendment "channels"). The Portal reads `tag_name` (leading `v` stripped, dotted numeric
+version with an optional `-rc.N` required), `draft` (true → ignored) and `prerelease` (true → ignored unless Test versions is on), and picks the asset whose `name` ends in `.dmg`
 (an `arm64` name first if several). The asset MUST carry a GitHub `digest` of the form `sha256:<64 hex>`
 and its `browser_download_url` MUST start with
 `https://github.com/exalandru/<githubRepo>/releases/download/`; otherwise the release is shown as

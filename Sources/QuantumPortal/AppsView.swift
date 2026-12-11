@@ -74,7 +74,7 @@ struct AppListRow: View {
 
     var subtitle: String {
         guard case .installed(let version) = row.state else { return "Not installed" }
-        var parts = [version.isEmpty ? "Installed" : "v\(version)"]
+        var parts = [version.isEmpty ? "Installed" : "v\(AppVersion.label(version))"]
         if let bytes = row.modelBytes, !row.models.isEmpty, !row.modelBytesAreDefaults { parts.append(Library.formatBytes(bytes)) }
         return parts.joined(separator: " · ")
     }
@@ -123,7 +123,7 @@ struct AppDetail: View {
                 hero
                 aboutBlock
                 if let release = row.release, row.updateAvailable != nil || row.state == .notInstalled, let notes = release.notes {
-                    section(header: row.updateAvailable != nil ? "What\u{2019}s new in \(release.version)" : "Release \(release.version)",
+                    section(header: row.updateAvailable != nil ? "What\u{2019}s new in \(AppVersion.label(release.version))" : "Release \(AppVersion.label(release.version))",
                             link: ("Changelog", { model.openChangelog(row.id) })) {
                         CappedHeight(maxHeight: PortalMetrics.notesMaxHeight) { MarkdownView(notes) }
                             .padding(.horizontal, Theme.s4).padding(.vertical, Theme.s3)
@@ -158,7 +158,7 @@ struct AppDetail: View {
                 Text(row.entry.displayName).font(.system(size: PortalMetrics.heroName, weight: .bold))
                     .tracking(PortalMetrics.heroNameTracking).foregroundStyle(Theme.text)
                 HStack(spacing: Theme.s1) {
-                    if case .installed(let v) = row.state, !v.isEmpty { QTag("v\(v)", mono: true) }
+                    if case .installed(let v) = row.state, !v.isEmpty { versionChip(v) }
                     QTag(row.id)
                     releaseTag
                     if let bytes = row.modelBytes, !row.models.isEmpty {
@@ -212,6 +212,11 @@ struct AppDetail: View {
         .padding(.horizontal, Theme.s5).padding(.top, Theme.s4)
     }
 
+    /// `v1.0.0`; a release candidate reads `v1.1.0 RC 1` and is accent-coloured so it is not mistaken for a final.
+    func versionChip(_ version: String, suffix: String = "") -> QTag {
+        QTag("v\(AppVersion.label(version))\(suffix)", style: AppVersion(version)?.isPrerelease == true ? .acc : .plain, mono: true)
+    }
+
     @ViewBuilder var releaseTag: some View {
         switch row.lookup {
         case .noRelease: QTag("No release yet")
@@ -219,7 +224,7 @@ struct AppDetail: View {
         case .rateLimited(let reset):
             QTag(reset.map { "GitHub limit \u{00B7} retry after \($0.formatted(date: .omitted, time: .shortened))" } ?? "GitHub limit \u{00B7} retry later",
                  style: .warn, icon: "clock")
-        case .release(let r): if row.updateAvailable == nil, case .notInstalled = row.state { QTag("v\(r.version) available", mono: true) }
+        case .release(let r): if row.updateAvailable == nil, case .notInstalled = row.state { versionChip(r.version, suffix: " available") }
         case .network, nil: EmptyView()
         }
     }
@@ -235,7 +240,7 @@ struct AppDetail: View {
             switch row.state {
             case .installed:
                 if let v = row.updateAvailable {
-                    Button { model.requestInstall(row) } label: { QButtonLabel(symbol: "arrow.clockwise", title: "Update to \(v)") }
+                    Button { model.requestInstall(row) } label: { QButtonLabel(symbol: "arrow.clockwise", title: "Update to \(AppVersion.label(v))") }
                         .buttonStyle(QButtonStyle(kind: .primary))
                     Button { model.open(row) } label: { QButtonLabel(symbol: "play.fill", title: "Open") }
                         .buttonStyle(QButtonStyle())
