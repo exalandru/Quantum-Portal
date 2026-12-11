@@ -95,8 +95,7 @@ Not sandbox-compatible: a sandboxed app cannot read this location. No suite app 
 The directory is named after the App Group it stands in for (`com.exalandru.common`) and holds the store directly,
 as the container will.
 
-State: the Portal, QU and QMC use the resolver (2026-12-10). QIS still carries its own copy of the old rule and
-adopts the resolver next. Where the model files live stays the user's choice, and it is one setting for the whole suite: the root above
+State: the Portal, QU, QMC and QIS use the resolver (2026-12-10; QIS since `b28f205`). Where the model files live stays the user's choice, and it is one setting for the whole suite: the root above
 holds only the index (`store.json`, manifests, catalogue, leases), and the Portal's Move Store relocates `blobs/` and
 `tmp/` to any folder or volume, recorded in `store.json` (`blobRootBookmark`, spec §4.3) and read by QuantumStore in
 every app. No app has a store-location preference of its own.
