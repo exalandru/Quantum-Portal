@@ -3,8 +3,6 @@ VERSION := $(shell cat VERSION)
 BUILD ?= $(shell git rev-list --count HEAD)
 # QuantumPrerelease: the test-version marker of this build (`rc.1`), read by the in-app update check. Empty for a final: `make app PRERELEASE=`.
 PRERELEASE ?= rc.1
-# QuantumPrerelease: the test-version marker of this build (`rc.1`). Empty for a final: `make app PRERELEASE=`.
-PRERELEASE ?= rc.1
 APP := dist/Quantum Portal.app
 
 .PHONY: help sync test app dmg dmg-background dmg-preview run clean

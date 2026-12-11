@@ -82,7 +82,7 @@ Decided by the owner: Portal is an optional hub, never pushed; apps only notify.
   are ignored the same way). The apps ask the list endpoint (`releases?per_page=30`) because `releases/latest` hides pre-releases, which
   the test-version channel needs; one request holds both channels.
 - **Frequency and silence**: at most one request a day (a failed one counts), in the background, never an error or a retry loop.
-  Off switch: Settings where the app has one (QIS, QMC), else `defaults write com.exalandru.<app> quantum.updateCheck.enabled -bool NO`.
+  Off switch: Settings in QIS and QMC, the settings popover in QU, else (QME, no settings pane) `defaults write com.exalandru.<app> quantum.updateCheck.enabled -bool NO`.
 - **Test versions** (pre-releases, `rc`): ON by default in v1, user-switchable (`quantum.updateCheck.testVersions`, Settings in QIS and
   QMC). A build running `1.1.0-rc.1` is offered `1.1.0-rc.2` and `1.1.0`; with test versions off, only finals.
 - **Running version**: `CFBundleShortVersionString` (`1.1.0`, always a plain triple) plus the Info.plist key **`QuantumPrerelease`**
