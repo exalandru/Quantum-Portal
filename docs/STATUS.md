@@ -98,9 +98,9 @@ of the following.
    (below), not the app window.
 6. **Manifests: release note** (store section): published releases without `provenance.sources[]` cannot be read by a new
    build. Check the live catalogue before a release.
-7. **Mixed-state catalogue**: the catalogue still carries `ideogram-4` and no `ideogram-4.6`; QIS requires `ideogram-4`.
-   The registry (`QuantumPublish/docs/models.md`) calls Ideogram 4.6 "published"; it is not (no repository, no catalogue
-   entry).
+7. **Mixed-state catalogue** (resolved 2026-12-11): Ideogram 4.6 Dev is published and in the catalogue; QIS and `apps.json` require
+   `ideogram-4.6-dev`; catalogue sequence 22 dropped `ideogram-4` and its repository is deleted. A store that has Ideogram 4 installed
+   keeps it (spec §3.2); the Models view lists catalogue entries only, so it shows no card for it.
 
 ## Remaining work by repository
 
@@ -138,7 +138,7 @@ of the following.
     parameter) are not re-measured against the Ideogram 4 goldens; the default path is unchanged by construction (bit-identical
     trace before the two defect fixes).
   - q8, q6 and q4 were converted locally (18.7, 14.7, 10.6 GB under `$QUANTUM_DEV_DATA/QIS/converted`). Nothing is published;
-    the app still requires `ideogram-4`, not 4.6; no render from a store install exists.
+    the app still required `ideogram-4`, not 4.6, at the time; no render from a store install exists (2026-12-11: published, app switched).
 - **App robustness** (`b694d10`): a cancel the engine does not honour within 10 s ends the request as cancelled and stops
   the engine (A13); at relaunch the interrupted job and the waiting jobs come back in the queue, paused, interrupted job
   first (A14); leftovers of an interrupted local conversion are removed at launch (A16). Proven against the fake engine

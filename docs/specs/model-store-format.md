@@ -217,6 +217,10 @@ pinned branch head (`main`) and **verified by sequence** (see 3.2).
 
 - `sequence` is strictly increasing. The client stores the highest sequence seen in `store.json`
   and MUST refuse a catalogue with a lower sequence (rollback protection).
+- A model that is absent from a newer catalogue is **withdrawn** (the sequence still increases by one; there is no other marker).
+  Nothing installed is touched: installed manifests and blobs stay, `resolve` works offline from them, and GC removes them only when
+  no requirement names them (§5.3). The client can no longer install or update that model (a requirement whose model the catalogue
+  lacks is reported as not in the catalogue). A client that lists models from the catalogue has no entry for it.
 - `category` (optional, additive within `/1`): what the model does, for browsing. Values:
   `image` (image generation), `video` (video generation), `upscaling` (image and video upscaling and
   restoration), `music` (music and audio generation), `language` (language models), `text-encoder`
