@@ -1,25 +1,26 @@
 import Foundation
 import QuantumStore
 
-/// Model type shown in Models (spec §3.1 `category`). Unknown or absent values are `other`.
-public enum ModelCategory: String, Sendable, Hashable, CaseIterable {
-    case image, video, upscaling, music, language
-    case textEncoder = "text-encoder"
-    case other
+/// A section of the Models view (spec §3.2 `kind`; mockup `qp-models-grouped.html`). Order and titles are the mockup's.
+/// An absent or unknown `kind` is `other`, a section shown only when a model lands in it.
+public enum ModelSection: String, Sendable, Hashable, CaseIterable {
+    case video, image, upscaler, music, text, other
 
-    public init(raw: String?) { self = raw.flatMap(ModelCategory.init(rawValue:)) ?? .other }
+    public init(kind: ModelKind?) { self = kind.flatMap { ModelSection(rawValue: $0.rawValue) } ?? .other }
 
     public var title: String {
         switch self {
-        case .image: return "Image generation"
-        case .video: return "Video generation"
-        case .upscaling: return "Upscaling"
+        case .video: return "Video"
+        case .image: return "Image"
+        case .upscaler: return "Upscalers"
         case .music: return "Music & audio"
-        case .language: return "Language models"
-        case .textEncoder: return "Text encoders"
+        case .text: return "Text encoders & Prompt rewriters"
         case .other: return "Other"
         }
     }
+
+    /// The five sections that always exist, in display order.
+    public static let standard: [ModelSection] = [.video, .image, .upscaler, .music, .text]
 }
 
 public enum ModelFilter: Sendable, Hashable, CaseIterable {
@@ -38,7 +39,11 @@ public struct ModelCard: Sendable, Hashable, Identifiable {
     public var id: String { modelId }
     public var entry: CatalogueEntry
     public var modelId: String { entry.modelId }
-    public var category: ModelCategory { ModelCategory(raw: entry.category) }
+    public var section: ModelSection { ModelSection(kind: entry.modelKind) }
+    /// Text encoders and rewriters only: display names of the models that need this one (apps.json requirements of
+    /// one `group`, e.g. the H3-Image encoder is grouped with MiniMax H3-Image). Empty = no particular model (a
+    /// generic rewriter): the card then names the apps that list it.
+    public var usedBy: [String]
     public var installedVariants: [Variant]
     /// Distinct blob bytes of the installed variants (nil when not installed).
     public var installedBytes: Int64?
@@ -58,7 +63,7 @@ public struct ModelCard: Sendable, Hashable, Identifiable {
 public enum ModelsLibrary {
     public static func cards(catalogue: Catalogue?, apps: AppsCatalogue, installs: Installs,
                              installed: [InstalledBlobs], installedAppIds: Set<String>,
-                             filter: ModelFilter = .all, category: ModelCategory? = nil) -> [ModelCard] {
+                             filter: ModelFilter = .all) -> [ModelCard] {
         let order: [Variant] = [.q8, .q6, .q4, .native]
         let cards: [ModelCard] = (catalogue?.models ?? []).map { e in
             let mine = installed.filter { $0.modelId == e.modelId }
@@ -70,7 +75,8 @@ public enum ModelsLibrary {
                 guard let cv = e.variants[v.rawValue] else { return nil }
                 return VariantSize(variant: v, bytes: cv.totalBytes ?? cv.estimatedBytes, isEstimate: cv.totalBytes == nil)
             }
-            return ModelCard(entry: e, installedVariants: have, installedBytes: have.isEmpty ? nil : blobs.values.reduce(0, +),
+            return ModelCard(entry: e, usedBy: ModelSection(kind: e.modelKind) == .text ? usedBy(e.modelId, apps: apps, catalogue: catalogue) : [],
+                             installedVariants: have, installedBytes: have.isEmpty ? nil : blobs.values.reduce(0, +),
                              variants: sizes, listedBy: listing.map(\.appId),
                              neededBy: listing.map(\.appId).filter { installedAppIds.contains($0) })
         }
@@ -81,16 +87,55 @@ public enum ModelsLibrary {
             case .converted: return c.entry.origin == .localConversion
             case .available: return !c.isInstalled
             }
-        }.filter { category == nil || $0.category == category }
-        // Installed first (stable within each group).
-        return kept.filter(\.isInstalled) + kept.filter { !$0.isInstalled }
+        }
+        // Installed first, then by name (the mockup's order inside a section; stable for equal names).
+        func byName(_ x: ModelCard, _ y: ModelCard) -> Bool {
+            x.entry.displayName.localizedStandardCompare(y.entry.displayName) == .orderedAscending
+        }
+        return kept.filter(\.isInstalled).sorted(by: byName) + kept.filter { !$0.isInstalled }.sorted(by: byName)
     }
 
-    /// Categories present in `cards`, in `ModelCategory.allCases` order, with their counts.
-    public static func categoryCounts(_ cards: [ModelCard]) -> [(category: ModelCategory, count: Int)] {
-        ModelCategory.allCases.compactMap { c in
-            let n = cards.filter { $0.category == c }.count
-            return n == 0 ? nil : (c, n)
+    /// Models that are not in the catalogue (a local conversion is named by its app's converter, not by a catalogue
+    /// entry) but that a text encoder is grouped with: their card name. Everything else is read from the catalogue.
+    public static let namesOfModelsOutsideTheCatalogue: [String: String] = [
+        "minimax-h3-image": "MiniMax H3-Image",
+        "anima": "Anima",
+    ]
+
+    /// The models a text encoder / rewriter serves: in every app that lists it with a `group`, the other requirements of
+    /// that group which are not text models themselves (HeartMuLa 3B for its tokenizer, H3-Image for its encoder).
+    static func usedBy(_ modelId: String, apps: AppsCatalogue, catalogue: Catalogue?) -> [String] {
+        var names: [String] = []
+        for app in apps.apps {
+            guard let mine = app.requirements.first(where: { $0.modelId == modelId }), let group = mine.group else { continue }
+            for r in app.requirements where r.group == group && r.modelId != modelId {
+                let entry = catalogue?.models.first { $0.modelId == r.modelId }
+                if entry?.modelKind == .text { continue }
+                let name = entry?.displayName ?? namesOfModelsOutsideTheCatalogue[r.modelId] ?? group
+                if !names.contains(name) { names.append(name) }
+            }
+        }
+        return names
+    }
+
+    /// One section of the view: the cards that pass the filters, plus the unfiltered counts shown in its header.
+    public struct Group: Sendable, Hashable, Identifiable {
+        public var id: ModelSection { section }
+        public var section: ModelSection
+        public var cards: [ModelCard]
+        public var installedCount: Int
+        public var catalogueCount: Int
+    }
+
+    /// The sections in display order. The five standard ones are always present (an empty one says so); `Other` only when
+    /// some model has no known kind. `visible` = cards after the filters, `all` = every catalogue card (header counts).
+    public static func groups(visible: [ModelCard], all: [ModelCard]) -> [Group] {
+        var sections = ModelSection.standard
+        if all.contains(where: { $0.section == .other }) { sections.append(.other) }
+        return sections.map { s in
+            let mine = all.filter { $0.section == s }
+            return Group(section: s, cards: visible.filter { $0.section == s },
+                         installedCount: mine.filter(\.isInstalled).count, catalogueCount: mine.count)
         }
     }
 }

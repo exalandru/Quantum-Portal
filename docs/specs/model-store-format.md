@@ -172,6 +172,7 @@ pinned branch head (`main`) and **verified by sequence** (see 3.2).
       "modelId": "ltx-2.5",
       "displayName": "LTX-2.5",
       "origin": "published",
+      "kind": "video",
       "license": { "id": "ltx-2-community", "name": "LTX-2 Community License",
                    "acceptance": "click-through", "label": null },
       "release": 3,
@@ -187,6 +188,7 @@ pinned branch head (`main`) and **verified by sequence** (see 3.2).
       "modelId": "minimax-h3-image",
       "displayName": "MiniMax H3-Image",
       "origin": "local-conversion",
+      "kind": "image",
       "license": { "id": "minimax-community", "acceptance": "click-through",
                    "restrictions": ["territory"], "label": "Not licensed in the EU, UK, KR, US" },
       "upstream": { "repo": "MiniMaxAI/MiniMax-H3-Image", "revision": "8ced6006…" },
@@ -196,6 +198,7 @@ pinned branch head (`main`) and **verified by sequence** (see 3.2).
       "modelId": "minimax-music3-gguf",
       "displayName": "MiniMax Music 3 (GGUF)",
       "origin": "upstream",
+      "kind": "music",
       "category": "music",
       "license": { "id": "minimax-music3-community", "name": "MiniMax-Music3 Community License",
                    "acceptance": "click-through", "restrictions": ["attribution", "revenue-threshold"], "label": null },
@@ -226,6 +229,16 @@ pinned branch head (`main`) and **verified by sequence** (see 3.2).
   restoration), `music` (music and audio generation), `language` (language models), `text-encoder`
   (text encoders used by other models). Absent or unknown → the client shows it under "Other"; a client
   never refuses a catalogue for it. The publish recipe is the source of the value.
+- `kind` (additive within `/1`; optional for readers, required for every new publication): the section a model is
+  listed under in browsing UIs (Quantum Portal's Models view). Values:
+  `video` (video generation), `image` (image generation), `upscaler` (image and video upscaling and restoration),
+  `music` (music and audio generation), `text` (text encoders and prompt rewriters used by other models; the
+  model's card says which models need it, derived from the apps' requirements, not stored here). A reader decodes
+  a catalogue without `kind` (older catalogues, e.g. sequence 24 and before) and keeps an unknown value as written;
+  an entry with no `kind` or an unknown one is listed under an "Other" section, shown only when at least one such
+  entry exists. A reader never refuses a catalogue for it. The publish recipe (`kind`, required, one of the five
+  values) is the source of the value; the publish script refuses a recipe or a new catalogue entry without a valid
+  `kind`. Unlike `category` (finer, optional, legacy), `kind` is the single field the apps and Portal group on.
 - `manifest.repoType` (optional, additive within `/1`): the kind of Hugging Face repo that hosts the
   manifest. `"model"` (the default when absent) → `https://huggingface.co/{repo}/resolve/{revision}/{path}`;
   `"dataset"` → `https://huggingface.co/datasets/{repo}/resolve/{revision}/{path}`. A writer omits the field
@@ -522,3 +535,6 @@ The per-app formats are removed, not read (no legacy, ADR 0002).
   all of them. Breaking, with no alias or fallback: no app that reads store manifests had been published, so the
   schema identifier stays `quantum-model/1`. Every live manifest is re-emitted with a release bump (QuantumPublish
   `tools/reemit_manifests.py`).
+- **2026-12-11** — Catalogue entries gain `kind` (`video | image | upscaler | music | text`, §3.2): optional for readers,
+  required for new publications, set by each recipe. Additive within `quantum-catalog/1`. Catalogue sequence 25 carries it
+  for every model.

@@ -56,8 +56,10 @@ final class PortalModel {
     var section: PortalSection = .apps
     var selectedAppId: String?
     var modelFilter: ModelFilter = .all
-    /// The chosen model type; `nil` = all types. Use `activeCategory`, which drops a type that is no longer present.
-    var selectedCategory: ModelCategory?
+    /// The chosen section chip (click again = all); `nil` = every section.
+    var selectedSection: ModelSection?
+    /// Sections the user folded by clicking their title.
+    var foldedSections: Set<ModelSection> = []
     var changelogAppId: String?
     private(set) var changelogState: ChangelogState = .loading
     var removeRequest: RemoveRequest?
@@ -291,27 +293,27 @@ final class PortalModel {
 
     func entry(_ modelId: String) -> CatalogueEntry? { catalogue?.models.first { $0.modelId == modelId } }
 
-    /// Cards after the origin filter, before the type filter (the type counts are taken here).
+    /// Cards after the origin filter (Installed / Available / ...); the section chips count these.
     var originCards: [ModelCard] {
         guard let apps else { return [] }
         return ModelsLibrary.cards(catalogue: catalogue, apps: apps, installs: installs, installed: installedBlobs,
                                    installedAppIds: Set(installedURLs.keys), filter: modelFilter)
     }
 
-    var categoryCounts: [(category: ModelCategory, count: Int)] { ModelsLibrary.categoryCounts(originCards) }
-
-    /// True once at least one catalogue model carries a known type (spec §3.2 `category`).
-    var hasCategories: Bool { catalogue?.models.contains { ModelCategory(raw: $0.category) != .other } ?? false }
-
-    var activeCategory: ModelCategory? {
-        guard let c = selectedCategory, categoryCounts.contains(where: { $0.category == c }) else { return nil }
-        return c
+    /// The sections of the Models view, in the mockup's order; every section when no chip is chosen, else that one.
+    var modelGroups: [ModelsLibrary.Group] {
+        let all = ModelsLibrary.groups(visible: originCards, all: allCards)
+        guard let only = selectedSection else { return all }
+        return all.filter { $0.section == only }
     }
 
-    var cards: [ModelCard] {
-        guard let c = activeCategory else { return originCards }
-        return originCards.filter { $0.category == c }
+    /// The chip row: every section with the number of cards that pass the filter.
+    var sectionChips: [(section: ModelSection, count: Int)] {
+        ModelsLibrary.groups(visible: originCards, all: allCards).map { ($0.section, $0.cards.count) }
     }
+
+    func toggleSection(chip: ModelSection) { selectedSection = selectedSection == chip ? nil : chip }
+    func toggleFold(_ s: ModelSection) { if !foldedSections.insert(s).inserted { foldedSections.remove(s) } }
 
     /// Cards for counting (ignores the filter).
     var allCards: [ModelCard] {
@@ -349,9 +351,6 @@ final class PortalModel {
         let releasesTask = Task { await refreshReleases(force: explicit) }
         do {
             catalogue = try await host.refreshCatalogue()
-            #if DEBUG
-            debugCategorize()
-            #endif
             catalogueFailure = nil
             lastChecked = Date()
         } catch {
@@ -553,19 +552,6 @@ final class PortalModel {
     }
 
     #if DEBUG
-    /// QP_DEBUG_CATEGORIES=1 labels the catalogue in memory by model id (the live catalogue has no `category` yet);
-    /// used only for the models-types screenshot, never persisted.
-    private func debugCategorize() {
-        guard ProcessInfo.processInfo.environment["QP_DEBUG_CATEGORIES"] != nil, var cat = catalogue else { return }
-        for i in cat.models.indices {
-            let id = cat.models[i].modelId
-            cat.models[i].category = id.contains("encoder") ? "text-encoder" : id.contains("gemma") ? "language"
-                : id.hasPrefix("seedvr") || id.contains("esr") || id.hasPrefix("vosr") || id.hasPrefix("drct") ? "upscaling"
-                : id.contains("ace") || id.contains("heart") ? "music" : id.contains("ltx") ? "video" : "image"
-        }
-        catalogue = cat
-    }
-
     /// Debug builds only: `QP_DEBUG_LICENSE=published|converted` shows the license sheet without a real click-through
     /// model (no catalogue model is click-through today). Never compiled into `make app`.
     private func debugPreview() {
@@ -589,8 +575,7 @@ final class PortalModel {
         }
         if let id = env["QP_DEBUG_SELECT"] { selectedAppId = id }
         if let id = env["QP_DEBUG_CHANGELOG"] { selectedAppId = id; openChangelog(id) }
-        debugCategorize()
-        if env["QP_DEBUG_CATEGORIES"] != nil, env["QP_DEBUG_VIEW"] == "models" { selectedCategory = .upscaling }
+        if let s = env["QP_DEBUG_SECTION"], env["QP_DEBUG_VIEW"] == "models" { selectedSection = ModelSection(rawValue: s) }
         // QP_DEBUG_GET=<modelId>:<variant> starts a real download (screenshots of a running item).
         if let spec = env["QP_DEBUG_GET"]?.split(separator: ":"), spec.count == 2, let e = entry(String(spec[0])),
            let v = Variant(rawValue: String(spec[1])), let apps {

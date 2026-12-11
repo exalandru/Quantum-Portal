@@ -77,10 +77,10 @@ final class StorageTests: XCTestCase {
             ModelsLibrary.cards(catalogue: cat, apps: apps, installs: Installs(requirements: [], installed: []),
                                 installed: installed, installedAppIds: ["a"], filter: f).map(\.modelId)
         }
-        XCTAssertEqual(ids(.all), ["q", "p", "c"])           // installed first
+        XCTAssertEqual(ids(.all), ["q", "c", "p"])           // installed first, then by name
         XCTAssertEqual(ids(.published), ["q"])
         XCTAssertEqual(ids(.converted), ["c"])
-        XCTAssertEqual(ids(.available), ["p", "c"])
+        XCTAssertEqual(ids(.available), ["c", "p"])
         let q = ModelsLibrary.cards(catalogue: cat, apps: apps, installs: Installs(requirements: [], installed: []),
                                     installed: installed, installedAppIds: ["a"])[0]
         XCTAssertEqual(q.neededBy, ["a"])
@@ -88,55 +88,89 @@ final class StorageTests: XCTestCase {
     }
 }
 
-final class CategoryTests: XCTestCase {
-    func e(_ id: String, _ origin: Origin, _ category: String?) -> CatalogueEntry {
-        CatalogueEntry(modelId: id, displayName: id, origin: origin, license: CatalogueLicense(id: "l", acceptance: .none),
-                       release: 1, category: category, variants: ["q8": CatalogueVariant(totalBytes: 10)])
+final class SectionTests: XCTestCase {
+    func e(_ id: String, _ origin: Origin = .published, kind: String?, name: String? = nil) -> CatalogueEntry {
+        CatalogueEntry(modelId: id, displayName: name ?? id, origin: origin, license: CatalogueLicense(id: "l", acceptance: .none),
+                       release: 1, kind: kind, variants: ["q8": CatalogueVariant(totalBytes: 10)])
+    }
+    func req(_ id: String, group: String? = nil, section: String? = nil) -> AppRequirement {
+        AppRequirement(modelId: id, minRelease: 1, defaultVariant: .q8, optional: true, section: section, group: group)
     }
 
-    func testRawValuesAndFallback() {
-        XCTAssertEqual(ModelCategory(raw: "text-encoder"), .textEncoder)
-        XCTAssertEqual(ModelCategory(raw: "music"), .music)
-        XCTAssertEqual(ModelCategory(raw: nil), .other)
-        XCTAssertEqual(ModelCategory(raw: "something-new"), .other)
-        XCTAssertEqual(ModelCategory.allCases.map(\.title), ["Image generation", "Video generation", "Upscaling", "Music & audio",
-                                                              "Language models", "Text encoders", "Other"])
+    func testTitlesAndOrderAreTheMockups() {
+        XCTAssertEqual(ModelSection.standard.map(\.title),
+                       ["Video", "Image", "Upscalers", "Music & audio", "Text encoders & Prompt rewriters"])
+        XCTAssertEqual(ModelSection.allCases.last?.title, "Other")
+        XCTAssertEqual(ModelSection(kind: .upscaler), .upscaler)
+        XCTAssertEqual(ModelSection(kind: nil), .other)
+        XCTAssertEqual(ModelSection(kind: ModelKind(rawValue: "hologram")), .other)
     }
 
-    func testDecodeWithAndWithoutCategory() throws {
+    func testDecodeWithAndWithoutKind() throws {
         func decode(_ extra: String) throws -> CatalogueEntry {
             let json = #"{"displayName":"M","license":{"acceptance":"none","id":"l"},"modelId":"mm","origin":"published","variants":{}\#(extra)}"#
             return try JSONDecoder().decode(CatalogueEntry.self, from: Data(json.utf8))
         }
-        XCTAssertNil(try decode("").category)
-        XCTAssertEqual(try decode(#","category":"upscaling""#).category, "upscaling")
-        XCTAssertEqual(ModelCategory(raw: try decode(#","category":"holograms""#).category), .other)
+        XCTAssertEqual(ModelCard(entry: try decode(""), usedBy: [], installedVariants: [], installedBytes: nil, variants: [],
+                                 listedBy: [], neededBy: []).section, .other)
+        XCTAssertEqual(try decode(#","kind":"music""#).modelKind, .music)
+        XCTAssertEqual(ModelSection(kind: try decode(#","kind":"holograms""#).modelKind), .other)
     }
 
-    func testCategoryFilterAndCountsCombineWithOrigin() {
+    func testGroupsFilterInsideSectionsAndCountsStayUnfiltered() {
         let apps = AppsCatalogue(sequence: 1, generatedAt: "t", apps: [])
-        let cat = Catalogue(sequence: 1, generatedAt: "t", models: [
-            e("img1", .published, "image"), e("img2", .localConversion, "image"), e("up1", .published, "upscaling"),
-            e("enc", .published, "text-encoder"), e("mystery", .published, nil), e("odd", .upstream, "zzz"),
+        let cat = Catalogue(sequence: 25, generatedAt: "t", models: [
+            e("v", kind: "video"), e("img-b", kind: "image", name: "Beta"), e("img-a", kind: "image", name: "alpha"),
+            e("img-c", .localConversion, kind: "image", name: "Gamma"), e("up", kind: "upscaler"),
+            e("enc", kind: "text"), e("mystery", kind: nil),
         ])
         let none = Installs(requirements: [], installed: [])
-        let have = [InstalledBlobs(modelId: "img1", variant: .q8, release: 1, blobs: ["a": 1]),
-                    InstalledBlobs(modelId: "up1", variant: .q8, release: 1, blobs: ["b": 1])]
-        func cards(_ f: ModelFilter = .all, _ c: ModelCategory? = nil) -> [ModelCard] {
-            ModelsLibrary.cards(catalogue: cat, apps: apps, installs: none, installed: have, installedAppIds: [], filter: f, category: c)
+        let have = [InstalledBlobs(modelId: "img-b", variant: .q8, release: 1, blobs: ["a": 1]),
+                    InstalledBlobs(modelId: "up", variant: .q8, release: 1, blobs: ["b": 1])]
+        func cards(_ f: ModelFilter = .all) -> [ModelCard] {
+            ModelsLibrary.cards(catalogue: cat, apps: apps, installs: none, installed: have, installedAppIds: [], filter: f)
         }
-        XCTAssertEqual(cards(.all, .image).map(\.modelId), ["img1", "img2"])
-        XCTAssertEqual(cards(.all, .other).map(\.modelId), ["mystery", "odd"])
-        XCTAssertEqual(cards(.converted, .image).map(\.modelId), ["img2"])
-        XCTAssertEqual(cards(.converted, .upscaling).map(\.modelId), [])
-        let counts = ModelsLibrary.categoryCounts(cards(.all))
-        XCTAssertEqual(counts.map(\.category), [.image, .upscaling, .textEncoder, .other])   // only present ones, enum order
-        XCTAssertEqual(counts.map(\.count), [2, 1, 1, 2])
-        let published = ModelsLibrary.categoryCounts(cards(.published))
-        XCTAssertEqual(published.map(\.category), [.image, .upscaling])   // installed published models only
-        XCTAssertEqual(published.map(\.count), [1, 1])
-        XCTAssertEqual(ModelsLibrary.categoryCounts(cards(.available)).map(\.count), [1, 1, 2])
-        XCTAssertEqual(cards(.published, .image).count, published.first { $0.category == .image }?.count)
+        let all = cards()
+        let g = ModelsLibrary.groups(visible: all, all: all)
+        XCTAssertEqual(g.map(\.section), [.video, .image, .upscaler, .music, .text, .other])   // Other: one model has no kind
+        // installed first, then by name (case-insensitive)
+        XCTAssertEqual(g[1].cards.map(\.modelId), ["img-b", "img-a", "img-c"])
+        XCTAssertEqual(g[3].cards.count, 0)                                                      // empty section stays, says so
+        XCTAssertEqual(g.map(\.catalogueCount), [1, 3, 1, 0, 1, 1])
+        XCTAssertEqual(g.map(\.installedCount), [0, 1, 1, 0, 0, 0])
+        // a filter narrows the cards inside the sections; the header counts stay those of the catalogue
+        let conv = ModelsLibrary.groups(visible: cards(.converted), all: all)
+        XCTAssertEqual(conv.map { $0.cards.count }, [0, 1, 0, 0, 0, 0])
+        XCTAssertEqual(conv.map(\.catalogueCount), [1, 3, 1, 0, 1, 1])
+        let avail = ModelsLibrary.groups(visible: cards(.available), all: all)
+        XCTAssertEqual(avail[1].cards.map(\.modelId), ["img-a", "img-c"])
+        // no model without a kind: no Other section
+        let known = Catalogue(sequence: 25, generatedAt: "t", models: [e("v", kind: "video")])
+        let kc = ModelsLibrary.cards(catalogue: known, apps: apps, installs: none, installed: [], installedAppIds: [])
+        XCTAssertEqual(ModelsLibrary.groups(visible: kc, all: kc).map(\.section), ModelSection.standard)
+    }
+
+    func testTextModelsSayWhichModelNeedsThem() {
+        let apps = AppsCatalogue(sequence: 1, generatedAt: "t", apps: [
+            AppEntry(appId: "qis", bundleId: "b", displayName: "QIS", summary: "", githubRepo: "r", requirements: [
+                req("minimax-h3-image", group: "H3-Image"), req("qwen3-vl-32b-text-encoder", group: "H3-Image"),
+                req("gemma-4-e4b-it", section: "Enhance")]),
+            AppEntry(appId: "qmc", bundleId: "b", displayName: "QMC", summary: "", githubRepo: "r", requirements: [
+                req("heartmula-3b", group: "HeartMuLa"), req("heartmula-tokenizer", group: "HeartMuLa"),
+                req("gemma-4-e4b-it", section: "Enhance")]),
+        ])
+        let cat = Catalogue(sequence: 25, generatedAt: "t", models: [
+            e("qwen3-vl-32b-text-encoder", kind: "text"), e("heartmula-tokenizer", .upstream, kind: "text"),
+            e("heartmula-3b", kind: "music", name: "HeartMuLa 3B"), e("gemma-4-e4b-it", kind: "text"),
+        ])
+        let cards = ModelsLibrary.cards(catalogue: cat, apps: apps, installs: Installs(requirements: [], installed: []),
+                                        installed: [], installedAppIds: [])
+        func card(_ id: String) -> ModelCard { cards.first { $0.modelId == id }! }
+        XCTAssertEqual(card("heartmula-tokenizer").usedBy, ["HeartMuLa 3B"])           // partner named by the catalogue
+        XCTAssertEqual(card("qwen3-vl-32b-text-encoder").usedBy, ["MiniMax H3-Image"])  // partner outside the catalogue
+        XCTAssertEqual(card("gemma-4-e4b-it").usedBy, [])                                // generic rewriter: apps instead
+        XCTAssertEqual(card("gemma-4-e4b-it").listedBy, ["qis", "qmc"])
+        XCTAssertEqual(card("heartmula-3b").usedBy, [])                                  // only text models carry it
     }
 }
 

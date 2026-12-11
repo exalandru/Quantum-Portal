@@ -8,20 +8,17 @@ struct ModelsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+            // The chip row pins to the top while the sections scroll under it (mockup `.kinds`: sticky).
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 header.padding(.bottom, Theme.s3)
-                // Types appear once the catalogue carries them: a filter or tag that can only say "Other" is noise.
-                if portal.hasCategories { typeFilter.padding(.bottom, Theme.s4) }
                 StorageCard().padding(.bottom, Theme.s4)
-                let cards = portal.cards
-                if cards.isEmpty {
+                if portal.catalogue == nil || portal.allCards.isEmpty {
                     QHint(portal.catalogue == nil ? "The model catalogue is not available yet" : "No models match this filter")
                         .frame(maxWidth: .infinity).padding(.top, Theme.s5)
                 } else {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.s3, alignment: .top),
-                                             count: PortalMetrics.cardColumns), spacing: Theme.s3) {
-                        ForEach(cards) { ModelCardView(card: $0) }
-                    }
+                    Section {
+                        ForEach(portal.modelGroups) { SectionView(group: $0) }
+                    } header: { sectionChips }
                 }
             }
             .padding(.horizontal, Theme.s5).padding(.top, Theme.s4).padding(.bottom, Theme.s5)
@@ -46,16 +43,99 @@ struct ModelsView: View {
 }
 
 extension ModelsView {
-    /// "All types" + every type present in the catalogue (after the origin filter), with counts.
-    var typeFilter: some View {
-        let counts = portal.categoryCounts
-        let total = counts.reduce(0) { $0 + $1.count }
-        var items = [QSegItem<ModelCategory?>(id: nil, label: "All types", count: total)]
-        items += counts.map { QSegItem<ModelCategory?>(id: $0.category, label: $0.category.title, count: $0.count) }
-        return HStack(spacing: Theme.s2) {
-            QSegmented(items: items, selected: portal.activeCategory) { portal.selectedCategory = $0 }
+    static func sentenceList(_ names: [String]) -> String {
+        names.count <= 1 ? (names.first ?? "") : names.dropLast().joined(separator: ", ") + " and " + names.last!
+    }
+
+    /// One chip per section with its number of models (after the filter); click = only that section, click again = all.
+    var sectionChips: some View {
+        HStack(spacing: Theme.s1 + 2) {
+            ForEach(portal.sectionChips, id: \.section) { chip in
+                let on = portal.selectedSection == chip.section
+                Button { portal.toggleSection(chip: chip.section) } label: {
+                    HStack(spacing: Theme.s1 + 2) {
+                        Image(systemName: chip.section.symbol).font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(chip.section.color).frame(width: 15, height: 15)
+                        Text(chip.section.title).font(Theme.fontSM()).foregroundStyle(on ? Theme.text : Theme.text.opacity(0.85))
+                        Text("\(chip.count)").font(Theme.fontXS()).foregroundStyle(Theme.muted)
+                    }
+                    .padding(.horizontal, 13).frame(height: 32)
+                    .background(Capsule().fill(on ? Theme.accentTint : Theme.sunken))
+                    .overlay(Capsule().strokeBorder(on ? Theme.accent : Theme.line, lineWidth: 1))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
             Spacer(minLength: 0)
         }
+        .padding(.vertical, Theme.s2).padding(.bottom, Theme.s2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.bg)
+    }
+}
+
+extension ModelSection {
+    /// Mockup `K` table: section colour and icon (SF Symbols standing for the mockup's strokes).
+    var color: Color {
+        switch self {
+        case .video: return PortalMetrics.rgb(0xf472b6)
+        case .image: return PortalMetrics.rgb(0x5bb3ff)
+        case .upscaler: return PortalMetrics.rgb(0xa78bfa)
+        case .music: return PortalMetrics.rgb(0xf5b942)
+        case .text: return PortalMetrics.rgb(0x2dd4bf)
+        case .other: return Theme.muted
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .video: return "video"
+        case .image: return "photo"
+        case .upscaler: return "arrow.up.to.line"
+        case .music: return "music.note"
+        case .text: return "text.alignleft"
+        case .other: return "square.grid.2x2"
+        }
+    }
+}
+
+/// A section: foldable title (icon, name, "N installed · M in catalogue") over the 2-column cards.
+struct SectionView: View {
+    @Environment(PortalModel.self) private var portal
+    let group: ModelsLibrary.Group
+
+    var body: some View {
+        let s = group.section
+        let closed = portal.foldedSections.contains(s)
+        VStack(alignment: .leading, spacing: 0) {
+            Button { portal.toggleFold(s) } label: {
+                HStack(spacing: Theme.s2) {
+                    Image(systemName: s.symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(s.color)
+                        .frame(width: 28, height: 28)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(s.color.opacity(0.13)))
+                    Text(s.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
+                    Text("\(group.installedCount) installed \u{00B7} \(group.catalogueCount) in catalogue")
+                        .font(Theme.fontSM()).foregroundStyle(Theme.muted)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
+                        .rotationEffect(.degrees(closed ? -90 : 0))
+                }
+                .padding(.horizontal, 4).padding(.top, 8).padding(.bottom, 12)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if !closed {
+                if group.cards.isEmpty {
+                    Text("Nothing here for this filter.").font(Theme.fontSM()).foregroundStyle(Theme.muted)
+                        .padding(.horizontal, 4).padding(.vertical, 6)
+                } else {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.s3, alignment: .top),
+                                             count: PortalMetrics.cardColumns), spacing: Theme.s3) {
+                        ForEach(group.cards) { ModelCardView(card: $0) }
+                    }
+                }
+            }
+        }
+        .padding(.bottom, 22)
     }
 }
 
@@ -120,7 +200,6 @@ struct ModelCardView: View {
             QFlowLayout(spacing: Theme.s1) {
                 if let v = card.installedVariant { QTag(card.isFixed ? "installed" : v.rawValue, style: .live, mono: true) }
                 else { QTag("Not installed") }
-                if portal.hasCategories { QTag(card.category.title) }
                 QTag(licenseLabel, style: card.entry.license.acceptance == .clickThrough ? .warn : .plain, icon: "doc.text")
                 if card.entry.origin == .localConversion { QTag("Converted on this Mac", style: .warn) }
                 if card.entry.origin == .upstream { QTag("From publisher, as is") }
@@ -134,6 +213,9 @@ struct ModelCardView: View {
                     .background(Capsule().fill(Theme.sunken))
                     .overlay(Capsule().strokeBorder(Theme.lineSoft, lineWidth: 1))
                 }
+            }
+            if card.section == .text, let used = usedByLine {
+                Text(used).font(Theme.fontXS()).foregroundStyle(Theme.muted)
             }
             if let operation {
                 OperationStrip(key: operation.key, state: operation.state,
@@ -151,12 +233,19 @@ struct ModelCardView: View {
         .onHover { hover = $0 }
     }
 
+    /// Text encoders and rewriters say which model needs them (from the apps' requirement groups); a generic rewriter
+    /// names the apps that list it instead.
+    var usedByLine: String? {
+        let names = card.usedBy.isEmpty ? card.listedBy.map { portal.appName($0) } : card.usedBy
+        return names.isEmpty ? nil : "Used by " + ModelsView.sentenceList(names)
+    }
+
     var licenseLabel: String { card.entry.license.label ?? card.entry.license.name ?? card.entry.license.id }
 
     var why: String {
         let names = card.neededBy.map { portal.appName($0) }
         guard !names.isEmpty else { return "No installed app needs it." }
-        let list = names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " and " + names.last!
+        let list = ModelsView.sentenceList(names)
         return "Needed by \(list) \u{00B7} removed automatically with the last app that uses it."
     }
 
