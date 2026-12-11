@@ -4,7 +4,7 @@ import QuantumStore
 /// A section of the Models view (spec §3.2 `kind`; mockup `qp-models-grouped.html`). Order and titles are the mockup's.
 /// An absent or unknown `kind` is `other`, a section shown only when a model lands in it.
 public enum ModelSection: String, Sendable, Hashable, CaseIterable {
-    case video, image, upscaler, music, text, other
+    case video, image, upscaler, music, text, safety, other
 
     public init(kind: ModelKind?) { self = kind.flatMap { ModelSection(rawValue: $0.rawValue) } ?? .other }
 
@@ -15,12 +15,13 @@ public enum ModelSection: String, Sendable, Hashable, CaseIterable {
         case .upscaler: return "Upscalers"
         case .music: return "Music & audio"
         case .text: return "Text encoders & Prompt rewriters"
+        case .safety: return "Safety"
         case .other: return "Other"
         }
     }
 
     /// The five sections that always exist, in display order.
-    public static let standard: [ModelSection] = [.video, .image, .upscaler, .music, .text]
+    public static let standard: [ModelSection] = [.video, .image, .upscaler, .music, .text, .safety]
 }
 
 public enum ModelFilter: Sendable, Hashable, CaseIterable {
@@ -94,6 +95,10 @@ public enum ModelsLibrary {
         }
         return kept.filter(\.isInstalled).sorted(by: byName) + kept.filter { !$0.isInstalled }.sorted(by: byName)
     }
+
+    /// Safety models name the apps that need them. Until an app lists one in its `apps.json` requirements the card still
+    /// says who uses it (ADR 0008 Amendment 3: the content filter is for every Quantum Image Studio model).
+    public static let safetyConsumersUntilListed: [String: [String]] = ["content-filter-freepik": ["qis"]]
 
     /// Models that are not in the catalogue (a local conversion is named by its app's converter, not by a catalogue
     /// entry) but that a text encoder is grouped with: their card name. Everything else is read from the catalogue.

@@ -83,6 +83,7 @@ extension ModelSection {
         case .upscaler: return PortalMetrics.rgb(0xa78bfa)
         case .music: return PortalMetrics.rgb(0xf5b942)
         case .text: return PortalMetrics.rgb(0x2dd4bf)
+        case .safety: return PortalMetrics.rgb(0xfb7185)
         case .other: return Theme.muted
         }
     }
@@ -93,6 +94,7 @@ extension ModelSection {
         case .upscaler: return "arrow.up.to.line"
         case .music: return "music.note"
         case .text: return "text.alignleft"
+        case .safety: return "checkmark.shield"
         case .other: return "square.grid.2x2"
         }
     }
@@ -214,7 +216,7 @@ struct ModelCardView: View {
                     .overlay(Capsule().strokeBorder(Theme.lineSoft, lineWidth: 1))
                 }
             }
-            if card.section == .text, let used = usedByLine {
+            if card.section == .text || card.section == .safety, let used = usedByLine {
                 Text(used).font(Theme.fontXS()).foregroundStyle(Theme.muted)
             }
             if let operation {
@@ -236,7 +238,9 @@ struct ModelCardView: View {
     /// Text encoders and rewriters say which model needs them (from the apps' requirement groups); a generic rewriter
     /// names the apps that list it instead.
     var usedByLine: String? {
-        let names = card.usedBy.isEmpty ? card.listedBy.map { portal.appName($0) } : card.usedBy
+        var ids = card.listedBy
+        if ids.isEmpty && card.section == .safety { ids = ModelsLibrary.safetyConsumersUntilListed[card.modelId] ?? [] }
+        let names = card.usedBy.isEmpty ? ids.map { portal.appName($0) } : card.usedBy
         return names.isEmpty ? nil : "Used by " + ModelsView.sentenceList(names)
     }
 

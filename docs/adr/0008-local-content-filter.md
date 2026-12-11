@@ -80,7 +80,7 @@ none of it is implemented. The two checks differ in what they look at, where the
 | Why | a model licence (Krea §4.2, FLUX §2.e) | the minors-safety gate of Stylus, layer 1 (layer 2 is Stylus itself) |
 | Runs | after generation, before display or save | before the request reaches Stylus or a custom rewriter |
 | Method | open-source image classifier (MLX / Core ML), models not flagged are never filtered | keyword rules (`terms.json`) in 13 languages: a minor cue AND a sexual cue |
-| State | not built (release blocker 1) | built, in both apps |
+| State | classifier ported and published to the store; not yet wired in the apps (release blocker 1) | built, in both apps |
 
 The input guard is **not** the content filter and does not lift release blocker 1. It does not look at outputs, does not
 protect generation without Enhance, and is not a general text filter (that would be a separate decision).
@@ -88,8 +88,10 @@ protect generation without Enhance, and is not a general text filter (that would
 **Decision.**
 - `QuantumKit` product `QuantumSafety` (Foundation only, no MLX) holds the input guard: `InputGuard.screen(_:)` returns `.pass` or
   `.refused(note:)`. It is a port of `guard.py`; `terms.json` ships byte for byte as a resource. The module is named as this ADR
-  named it; the image classifier, when built, joins the same product in a separate MLX-dependent target, so an app that needs only
-  the guard still links no model code. (Placed in `QuantumRewriting` instead, the guard's resource bundle would have been loaded
+  named it; the image classifier lives in a separate package and product, `QuantumContentFilter` (`QuantumKit/ContentFilter/`, MLX-dependent),
+  and not as a second target of `QuantumSafety`: a SwiftPM library product links all its targets, so an app that needs only
+  the guard would link MLX. The guard stays Foundation-only. The classifier is published in the store as model
+  `content-filter-freepik`, model kind `safety` (spec §3.2). (Placed in `QuantumRewriting` instead, the guard's resource bundle would have been loaded
   by both engines, which never call it.)
 - Parity: the guard gives guard.py's decision, and the same matched cues, on all 11 052 rows of `cases.jsonl` and on 2 490
   further rows (mutations by case, Unicode normalisation, exotic spaces and digits, combining marks, dotless i / long s / sharp s

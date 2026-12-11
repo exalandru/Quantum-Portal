@@ -233,10 +233,13 @@ pinned branch head (`main`) and **verified by sequence** (see 3.2).
   listed under in browsing UIs (Quantum Portal's Models view). Values:
   `video` (video generation), `image` (image generation), `upscaler` (image and video upscaling and restoration),
   `music` (music and audio generation), `text` (text encoders and prompt rewriters used by other models; the
-  model's card says which models need it, derived from the apps' requirements, not stored here). A reader decodes
+  model's card says which models need it, derived from the apps' requirements, not stored here), `safety` (safety
+  classifiers an app runs over its own input or output, e.g. the content filter Quantum Image Studio uses to blur
+  generated images; listed last, in a "Safety" section; added 2026-12-11 as a new value of the same field, so
+  readers that predate it keep it as an unknown kind and show it under "Other"). A reader decodes
   a catalogue without `kind` (older catalogues, e.g. sequence 24 and before) and keeps an unknown value as written;
   an entry with no `kind` or an unknown one is listed under an "Other" section, shown only when at least one such
-  entry exists. A reader never refuses a catalogue for it. The publish recipe (`kind`, required, one of the five
+  entry exists. A reader never refuses a catalogue for it. The publish recipe (`kind`, required, one of the six
   values) is the source of the value; the publish script refuses a recipe or a new catalogue entry without a valid
   `kind`. Unlike `category` (finer, optional, legacy), `kind` is the single field the apps and Portal group on.
 - `manifest.repoType` (optional, additive within `/1`): the kind of Hugging Face repo that hosts the
@@ -539,3 +542,5 @@ The per-app formats are removed, not read (no legacy, ADR 0002).
 - **2026-12-11** — Catalogue entries gain `kind` (`video | image | upscaler | music | text`, §3.2): optional for readers,
   required for new publications, set by each recipe. Additive within `quantum-catalog/1`. Catalogue sequence 25 carries it
   for every model.
+- **2026-12-11** — `kind` gains `safety` (safety classifiers, §3.2): additive, no schema change. Older readers decode it as an
+  unknown kind and list it under "Other". First model: `content-filter-freepik`.

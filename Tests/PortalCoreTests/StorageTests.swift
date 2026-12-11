@@ -99,7 +99,7 @@ final class SectionTests: XCTestCase {
 
     func testTitlesAndOrderAreTheMockups() {
         XCTAssertEqual(ModelSection.standard.map(\.title),
-                       ["Video", "Image", "Upscalers", "Music & audio", "Text encoders & Prompt rewriters"])
+                       ["Video", "Image", "Upscalers", "Music & audio", "Text encoders & Prompt rewriters", "Safety"])
         XCTAssertEqual(ModelSection.allCases.last?.title, "Other")
         XCTAssertEqual(ModelSection(kind: .upscaler), .upscaler)
         XCTAssertEqual(ModelSection(kind: nil), .other)
@@ -122,7 +122,7 @@ final class SectionTests: XCTestCase {
         let cat = Catalogue(sequence: 25, generatedAt: "t", models: [
             e("v", kind: "video"), e("img-b", kind: "image", name: "Beta"), e("img-a", kind: "image", name: "alpha"),
             e("img-c", .localConversion, kind: "image", name: "Gamma"), e("up", kind: "upscaler"),
-            e("enc", kind: "text"), e("mystery", kind: nil),
+            e("enc", kind: "text"), e("sf", kind: "safety"), e("mystery", kind: nil),
         ])
         let none = Installs(requirements: [], installed: [])
         let have = [InstalledBlobs(modelId: "img-b", variant: .q8, release: 1, blobs: ["a": 1]),
@@ -132,22 +132,28 @@ final class SectionTests: XCTestCase {
         }
         let all = cards()
         let g = ModelsLibrary.groups(visible: all, all: all)
-        XCTAssertEqual(g.map(\.section), [.video, .image, .upscaler, .music, .text, .other])   // Other: one model has no kind
+        XCTAssertEqual(g.map(\.section), [.video, .image, .upscaler, .music, .text, .safety, .other])   // Other: one model has no kind
         // installed first, then by name (case-insensitive)
         XCTAssertEqual(g[1].cards.map(\.modelId), ["img-b", "img-a", "img-c"])
         XCTAssertEqual(g[3].cards.count, 0)                                                      // empty section stays, says so
-        XCTAssertEqual(g.map(\.catalogueCount), [1, 3, 1, 0, 1, 1])
-        XCTAssertEqual(g.map(\.installedCount), [0, 1, 1, 0, 0, 0])
+        XCTAssertEqual(g.map(\.catalogueCount), [1, 3, 1, 0, 1, 1, 1])
+        XCTAssertEqual(g.map(\.installedCount), [0, 1, 1, 0, 0, 0, 0])
         // a filter narrows the cards inside the sections; the header counts stay those of the catalogue
         let conv = ModelsLibrary.groups(visible: cards(.converted), all: all)
-        XCTAssertEqual(conv.map { $0.cards.count }, [0, 1, 0, 0, 0, 0])
-        XCTAssertEqual(conv.map(\.catalogueCount), [1, 3, 1, 0, 1, 1])
+        XCTAssertEqual(conv.map { $0.cards.count }, [0, 1, 0, 0, 0, 0, 0])
+        XCTAssertEqual(conv.map(\.catalogueCount), [1, 3, 1, 0, 1, 1, 1])
         let avail = ModelsLibrary.groups(visible: cards(.available), all: all)
         XCTAssertEqual(avail[1].cards.map(\.modelId), ["img-a", "img-c"])
         // no model without a kind: no Other section
         let known = Catalogue(sequence: 25, generatedAt: "t", models: [e("v", kind: "video")])
         let kc = ModelsLibrary.cards(catalogue: known, apps: apps, installs: none, installed: [], installedAppIds: [])
         XCTAssertEqual(ModelsLibrary.groups(visible: kc, all: kc).map(\.section), ModelSection.standard)
+    }
+
+    func testSafetyIsItsOwnSectionOrderedLast() {
+        XCTAssertEqual(ModelSection(kind: ModelKind(rawValue: "safety")), .safety)
+        XCTAssertEqual(ModelSection.standard.last, .safety)
+        XCTAssertEqual(ModelsLibrary.safetyConsumersUntilListed["content-filter-freepik"], ["qis"])
     }
 
     func testTextModelsSayWhichModelNeedsThem() {
