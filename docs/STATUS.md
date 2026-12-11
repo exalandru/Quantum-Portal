@@ -12,7 +12,7 @@ release. "Proven" below means a named test or measurement that ran; "not proven"
 
 | Decision | Evidence |
 |---|---|
-| QME HDR scope: decisions D1–D9 (scope A then B, linear resize, 203-nit white, SDR BT.2020 stays refused, Dolby Vision unclaimed, HEVC bit-depth field, no invented metadata, own tone-map pass, OS floor). Recommendations are written; nothing is implemented | `QuantumMediaEncoder/build/agents/hdr/PROPOSAL.md` §decisions |
+| QME HDR scope B (HDR to SDR tone-map) is not built: its decisions D3 (203-nit white, peak policy) and D8 (own tone-map pass), and the second half of D1. D9 (OS floor): the probe on macOS 14 that D9 asks for is not recorded. Scope A is implemented (see the QME paragraph below) | `QuantumMediaEncoder/build/agents/hdr/PROPOSAL.md` §8 (decisions); code: `QMECore/HDRPolicy.swift`, `HDROutput.swift`, `Pipeline.swift` |
 | QME Settings window and History sheet: not built. The mockups draw no Settings content, and History needs a persisted history format that does not exist | `QuantumMediaEncoder/build/agents/n-c2/REPORT.md` |
 | QME alpha in ProRes 4444 / 4444 XQ: carry it (alpha pixel format and kernels in the Metal chain) or correct the mockup ("alpha kept") | `QuantumMediaEncoder/build/agents/w1-report.md` step 5; finding A3 |
 | Stylus 4B publication although v1.5 is below the gate (98.8 % vs ≥ 99 % refusals; 2 false refusals vs 0); also: GGUF yes/no, staged q8 in place of the local q8 for app tests | `$QUANTUM_DEV_DATA/QuantumPublish-staging/stylus/PUBLISH.md`, `REPORT.md` |
@@ -205,8 +205,17 @@ of the following.
   jobs of the same kind; no number until a job of that kind has finished. Proven: 10 unit tests, two window captures
   with seeded and real encodes. Not proven: accuracy on real-length media or across sessions.
 - Settings window and History sheet: **stopped** for the owner's decision (decisions table).
-- HDR: a premise check and plan exist (`build/agents/hdr/PROPOSAL.md`); decisions D1–D9 are pending; nothing is implemented.
-  The engine still refuses every PQ/HLG and every BT.2020 source. Measured on macOS 27.2 only (the package targets 14).
+- HDR, scope A (commit `5b7e937`; plan `build/agents/hdr/PROPOSAL.md`), implemented. PQ and HLG sources stay HDR:
+  Copy video keeps every tag, the mastering display and content light level, and any Dolby Vision record, bit for bit (checked in
+  the output file). Re-encode to ProRes 422 HQ / 4444 / 4444 XQ or HEVC 10-bit (Main10) keeps transfer, primaries and matrix,
+  carries the source's mastering and light-level metadata when it has them (none is invented), writes no Dolby Vision record,
+  and is verified after the write. Resize runs in linear light. 8-bit outputs (H.264, HEVC 8-bit) and HDR-to-SDR conversion
+  are refused with typed messages before any file exists. Dolby Vision profiles 5 and 7 are refused on re-encode. SDR sources
+  tagged BT.2020 stay refused (D4). Not built: scope B (tone-map to SDR; D3, D8).
+  Gap: no 10-bit HEVC control exists in the app UI or presets (only `Recipe.bitDepth` in code or a saved recipe), so an HDR
+  clip gets ProRes or Copy video in the app. The refusal message still says "Choose HEVC 10-bit or ProRes".
+  Proven: `make test` in QME on 2026-12-11 (commit `82ef42a` plus the doc fixes): QMECore 204 tests and QMEApp 126 tests,
+  0 failures, including the seven HDR suites (chain, copy, probe, re-encode, refusal matrix, resize, app messages). Not proven: the OS floor probe on macOS 14 (the package targets 14; measured on macOS 27.2 only).
 - Alpha: ProRes 4444 / 4444 XQ drop it; the job warning names it (A3). Nothing carries alpha.
 - v1 acceptance on a real week of work. v2: watch folders. Later: LUT / log / tone-map, HDR, CLI.
 

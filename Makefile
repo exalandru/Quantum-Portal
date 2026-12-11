@@ -1,5 +1,6 @@
 VERSION := $(shell cat VERSION)
-BUILD := $(VERSION)-rc.1
+# CFBundleVersion: one integer, the repo's commit count (monotonic on this branch). Override with BUILD=<n>.
+BUILD ?= $(shell git rev-list --count HEAD)
 APP := dist/Quantum Portal.app
 
 .PHONY: help sync test app dmg dmg-background dmg-preview run clean
@@ -28,6 +29,7 @@ app: sync
 	cp "$$(swift build -c release --show-bin-path)/QuantumPortal" "$(APP)/Contents/MacOS/QuantumPortal"
 	cp -R "$$(swift build -c release --show-bin-path)"/*.bundle "$(APP)/Contents/Resources/"
 	cp assets/icons/icon.icns "$(APP)/Contents/Resources/AppIcon.icns"
+	test -n "$(BUILD)" || { echo "BUILD is empty (git rev-list --count HEAD failed)" >&2; exit 1; }
 	sed -e 's/__VERSION__/$(VERSION)/g' -e 's/__BUILD__/$(BUILD)/g' Info.plist > "$(APP)/Contents/Info.plist"
 	codesign --force --deep -s - "$(APP)"
 	@echo "Built $(APP) $(VERSION) (build $(BUILD))"
