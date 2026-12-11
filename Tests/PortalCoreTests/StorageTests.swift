@@ -154,22 +154,22 @@ final class SectionTests: XCTestCase {
         let apps = AppsCatalogue(sequence: 1, generatedAt: "t", apps: [
             AppEntry(appId: "qis", bundleId: "b", displayName: "QIS", summary: "", githubRepo: "r", requirements: [
                 req("minimax-h3-image", group: "H3-Image"), req("qwen3-vl-32b-text-encoder", group: "H3-Image"),
-                req("gemma-4-e4b-it", section: "Enhance")]),
+                req("stylus-4b", section: "Enhance")]),
             AppEntry(appId: "qmc", bundleId: "b", displayName: "QMC", summary: "", githubRepo: "r", requirements: [
                 req("heartmula-3b", group: "HeartMuLa"), req("heartmula-tokenizer", group: "HeartMuLa"),
-                req("gemma-4-e4b-it", section: "Enhance")]),
+                req("stylus-4b", section: "Enhance")]),
         ])
         let cat = Catalogue(sequence: 25, generatedAt: "t", models: [
             e("qwen3-vl-32b-text-encoder", kind: "text"), e("heartmula-tokenizer", .upstream, kind: "text"),
-            e("heartmula-3b", kind: "music", name: "HeartMuLa 3B"), e("gemma-4-e4b-it", kind: "text"),
+            e("heartmula-3b", kind: "music", name: "HeartMuLa 3B"), e("stylus-4b", kind: "text"),
         ])
         let cards = ModelsLibrary.cards(catalogue: cat, apps: apps, installs: Installs(requirements: [], installed: []),
                                         installed: [], installedAppIds: [])
         func card(_ id: String) -> ModelCard { cards.first { $0.modelId == id }! }
         XCTAssertEqual(card("heartmula-tokenizer").usedBy, ["HeartMuLa 3B"])           // partner named by the catalogue
         XCTAssertEqual(card("qwen3-vl-32b-text-encoder").usedBy, ["MiniMax H3-Image"])  // partner outside the catalogue
-        XCTAssertEqual(card("gemma-4-e4b-it").usedBy, [])                                // generic rewriter: apps instead
-        XCTAssertEqual(card("gemma-4-e4b-it").listedBy, ["qis", "qmc"])
+        XCTAssertEqual(card("stylus-4b").usedBy, [])                                // generic rewriter: apps instead
+        XCTAssertEqual(card("stylus-4b").listedBy, ["qis", "qmc"])
         XCTAssertEqual(card("heartmula-3b").usedBy, [])                                  // only text models carry it
     }
 }

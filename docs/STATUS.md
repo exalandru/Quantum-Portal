@@ -27,7 +27,7 @@ release. "Proven" below means a named test or measurement that ran; "not proven"
 | Delete `$QUANTUM_DEV_DATA/QuantumStore` (36 KB): empty store left by the move | Store section below |
 | Content filter (ADR 0008): false-positive corpus and threshold; FLUX.3 klein stays behind it | release blocker 1 |
 | Developer ID, HF sign-in in Portal (mockup), Portal "Verify models" entry (mockup), relocation lock scope (spec amendment), QMC "does not fit in memory" warning (mockup) | findings A4, A11, A8 |
-| Retire the Gemma rewriter after the apps ship with Stylus (the apps no longer require it, working trees 2026-12-11): catalogue entry `gemma-4-e4b-it`, HF repo `quantum-suite/Gemma-4-E4B-it-Quantum-MLX`, `QuantumPublish/models/gemma/`, its row in `QuantumPublish/docs/models.md` and the collection assertion in `QuantumPublish/tools/tests/test_collections.py` and `Tests/PublishCoreTests/RecipesOnDiskTests.swift`, the Portal `usedBy` fixture in `QuantumPortal/Tests/PortalCoreTests/StorageTests.swift` (lines 157-172) and the `description` strings of `Sources/PortalCore/Resources/apps.json` / `releases/apps.json`; also retire from the catalogue `ideogram-4` (after 4.6 is live), and the Real-ESRGAN entries no app requires any more | `QuantumPublish/docs/models.md` |
+| Gemma rewriter retired 2026-12-11 (done in the working trees, not committed): catalogue sequence 30 without `gemma-4-e4b-it`, org collection synced, HF repo `quantum-suite/Gemma-4-E4B-it-Quantum-MLX` deleted (owner decision; record in `build/agents/gemma-out/gemma-repo-record.json`), recipe, docs row, tests and Portal fixtures removed or switched to `stylus-4b`, `apps.json` sequence 11 (QIS and QMC require `stylus-4b`). Still open: the Real-ESRGAN entries no app requires any more | `QuantumPublish/docs/models.md` |
 
 ## Repositories
 
@@ -243,7 +243,7 @@ of the following.
 - Decided 2026-12-11: v1.5 published as is, gate = model + input guard; the guard is integrated in QIS and QMC (working trees).
 - `references/suite-facts.md` still teaches Film Maker, Video Upscaler and Image Upscaler; v1.5 answers name them. To
   correct before any further training.
-- Then: publication, the apps' release, then retire the Gemma rewriter (blocker 2 above, "Retire the Gemma rewriter").
+- Then: publication, the apps' release (the Gemma rewriter is already retired, see the Stylus row above).
 
 ### Website — `$QUANTUM_DEV_DATA/Projects/exalandru.com`
 - Updated in the working tree, not committed, not pushed: Film Maker retired (redirect `/quantum-film-maker` →
