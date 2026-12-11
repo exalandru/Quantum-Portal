@@ -120,7 +120,8 @@ Known limits (the guard layer 1 is a keyword list): implied ages, languages outs
 Replaces "Models without the flag are never filtered" (Decision, Amendment 1):
 - The content filter runs on the outputs of **every** image and video model of the suite apps, **on by default**.
 - A user setting (per app, Settings) turns it off for models whose manifest says `contentFilter: none`.
-- For models whose manifest says `contentFilter: required` (Krea 2, FLUX.3 klein, and any model the licence check adds),
+- For models whose manifest says `contentFilter: required` (Krea 2 and its LoRAs, FLUX.3 klein, Ideogram 4.6: owner decision
+  2026-12-11, Ideogram §4 "responsible for implementing appropriate safety measures, including content filters"),
   the filter stays on whatever the setting says; Amendment 1's per-image "Show anyway" and Debug bypass are unchanged.
 - The release gate of Amendment 1 (false-positive benchmark, maximum rate agreed with the owner) now matters for every
   user, not only for the `required` models.
@@ -131,8 +132,9 @@ Invariants (replacing the first two):
 - **With the default setting, the same holds for every model.** Only an explicit user choice in Settings turns the filter
   off, and never for a `required` model.
 
-Open (benchmark lot, `QuantumPortal/.hermes/decisions/2026-12-11/11-filtre-contenu.md`): classifier, threshold, whether the
-upscaler app (QU), which processes the user's own images, is in scope.
+Scope: Quantum Image Studio only; Quantum Upscaler is out of scope (owner, 2026-12-11).
+Open (`QuantumPortal/.hermes/decisions/2026-12-11/11-filtre-contenu.md`): classifier and threshold (benchmark recommends
+Freepik @0.5: 0.75 % false positives on ordinary images, 69.5 % recall on UnsafeBench sexual, 83 % on generated images).
 
 ## Consequences
 - + Compliance for Krea 2 and FLUX.3 without a server.
