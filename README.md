@@ -72,7 +72,7 @@ huggingface.co only. The suite is free and open source, and stays so.
 
 1. Download `Quantum-Portal-1.0.0.dmg` from the [releases page](https://github.com/exalandru/Quantum-Portal/releases),
    open it and drag **Quantum Portal** onto **Applications**.
-2. The app is not notarized yet. The first time, right-click it and choose **Open**, or clear the quarantine flag once
+2. The app is not notarized yet. The first time, macOS will refuse to open it: go to **System Settings › Privacy & Security** and click **Open Anyway** (shown after the first launch attempt), or clear the quarantine flag once
    with `xattr -dr com.apple.quarantine "/Applications/Quantum Portal.app"`.
 3. Launch the Portal, open **Apps** and install the apps you want, then open **Models** to install their models.
 
