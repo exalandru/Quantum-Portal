@@ -1,8 +1,8 @@
 VERSION := $(shell cat VERSION)
 # CFBundleVersion: one integer, the repo's commit count (monotonic on this branch). Override with BUILD=<n>.
 BUILD ?= $(shell git rev-list --count HEAD)
-# QuantumPrerelease: the test-version marker of this build (`rc.1`), read by the in-app update check. Empty for a final: `make app PRERELEASE=`.
-PRERELEASE ?= rc.1
+# QuantumPrerelease: the test-version marker of this build (`rc.2`), read by the in-app update check. Empty for a final: `make app PRERELEASE=`.
+PRERELEASE ?= rc.2
 APP := dist/Quantum Portal.app
 
 .PHONY: help sync test app dmg dmg-background dmg-preview run clean
