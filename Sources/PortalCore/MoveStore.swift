@@ -29,6 +29,13 @@ public enum MoveStoreCheck: Equatable, Sendable {
         }
     }
 
+    /// What the confirmation says besides the copy-and-check sentence: the Kit holds the store lock for the whole move and
+    /// copies `blobs/` only.
+    public static let confirmationNotes = [
+        "Other Quantum apps wait until the move is finished.",
+        "Downloads that are not finished start again after the move.",
+    ]
+
     /// "Quit a, b first." for a relocation refused because live leases exist.
     public static func quitMessage(bundleIds: [String]) -> String {
         bundleIds.isEmpty ? "Quit the apps that use the models first." : "Quit \(bundleIds.joined(separator: ", ")) first."

@@ -7,9 +7,9 @@ public struct PortalPreferences {
 
     public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
-    /// "Test versions": offer `-rc.N` pre-releases next to finals. ON until the user turns it off (v1 decision).
+    /// "Test versions": offer `-rc.N` pre-releases next to finals. OFF until the user turns it on (owner decision); a stored choice is kept.
     public var testVersions: Bool {
-        get { defaults.object(forKey: Self.testVersionsKey) as? Bool ?? true }
+        get { defaults.object(forKey: Self.testVersionsKey) as? Bool ?? false }
         nonmutating set { defaults.set(newValue, forKey: Self.testVersionsKey) }
     }
 

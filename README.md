@@ -26,7 +26,8 @@ which app needs which model, and lets you move the whole store to an external dr
   encoders & Prompt rewriters), see size and licence before you download, pick a precision, and see which models each app
   uses. Each model card says which app or model it is **used by**.
 - **Move the store anywhere**: **Move Store…** copies the model files to another drive or folder, checks them, and only
-  then deletes the old copy. The apps follow, because they all read the same setting.
+  then deletes the old copy. The apps follow, because they all read the same setting. Other Quantum apps wait until the move is
+  finished, and downloads that are not finished are discarded and start again after the move.
 - **Activity**: downloads, installs and moves in progress, with what is left to do.
 - **Optional**: every app works without the Portal. The Portal is a convenient manager on top of the same store; an app
   can install its own models from its **Models…** sheet.
@@ -77,8 +78,8 @@ huggingface.co only. The suite is free and open source, and stays so.
 3. Launch the Portal, open **Apps** and install the apps you want, then open **Models** to install their models.
 
 The first release is a release candidate (`v1.0.0-rc.1`, published as a GitHub pre-release). The Portal offers release candidates of the apps
-(`v1.1.0-rc.1`, shown as **1.1.0 RC 1**) while **Settings → Updates → Test versions** is on, which it is by default. Turn it off to be offered
-final releases only; a release candidate you installed is then updated to the final when it ships, never downgraded.
+(`v1.1.0-rc.1`, shown as **1.1.0 RC 1**) while **Settings → Updates → Test versions** is on. It is off by default, so a new install is offered final releases only; a choice you
+made earlier is kept. A release candidate you installed is updated to the final when it ships, never downgraded.
 
 ## Where your files are
 

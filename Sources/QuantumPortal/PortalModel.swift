@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import PortalCore
+import QuantumUpdates
 import QuantumStore
 import QuantumUI
 
@@ -80,6 +81,10 @@ final class PortalModel {
     private(set) var lastChecked: Date?
     private(set) var loadError: String?
     private(set) var installedURLs: [String: URL] = [:]   // by appId
+    /// Bundle ids of the apps found on this Mac that apps.json lists or that hold a requirement record in the store.
+    private(set) var installedBundleIds: Set<String> = []
+    /// Which installed app cannot work without which model: each installed bundle's own requirements file, else apps.json.
+    private(set) var requirementRules = RequirementRules(apps: nil)
     private(set) var installs = Installs(requirements: [], installed: [])
     private(set) var installedBlobs: [InstalledBlobs] = []
     /// Downloads other apps are running (store `downloads/` records), shown as "Downloading in <App>…".
@@ -105,11 +110,14 @@ final class PortalModel {
     @ObservationIgnored private var installSweepDone = false   // installs start only after the launch sweep
     @ObservationIgnored private let releaseClient: ReleaseClient
     @ObservationIgnored private let preferences: PortalPreferences
-    /// Settings → "Test versions": offer `-rc.N` pre-releases next to finals. ON by default (v1).
+    /// Portal's own release check (QuantumUpdates, repository Quantum-Portal). A notice only: Portal does not install itself.
+    let selfUpdate: UpdateNotifier
+    /// Settings → "Test versions": offer `-rc.N` pre-releases next to finals. OFF by default (owner decision).
     var testVersions: Bool {
         didSet {
             guard testVersions != oldValue else { return }
             preferences.testVersions = testVersions
+            selfUpdate.testVersions = testVersions
             Task { await refreshReleases(force: true) }
         }
     }
@@ -121,6 +129,9 @@ final class PortalModel {
         let prefs = PortalPreferences(defaults: seam.userDefaults)
         preferences = prefs
         testVersions = prefs.testVersions
+        selfUpdate = PortalSelfUpdate.notifier(
+            running: PortalSelfUpdate.runningVersion(), state: DefaultsUpdateState(defaults: seam.userDefaults),
+            http: seam.releaseFeed == nil ? URLSessionUpdateHTTP() : PortalSelfUpdate.OfflineHTTP(), testVersions: prefs.testVersions)
         if let feed = seam.releaseFeed {
             releaseClient = ReleaseClient(fetcher: FileFeedFetcher(directory: feed), cacheDir: feed.appendingPathComponent("cache"),
                                           userAgent: PortalModel.version)
@@ -215,7 +226,7 @@ final class PortalModel {
             try tokenStore.save(value)
             tokenCache.token = tokenStore.read()
             hasToken = tokenStore.exists()
-        } catch { tokenError = "\(error)" }
+        } catch { tokenError = UserMessage.text(error) }
     }
 
     func removeToken() {
@@ -224,7 +235,7 @@ final class PortalModel {
             try tokenStore.remove()
             tokenCache.token = nil
             hasToken = false
-        } catch { tokenError = "\(error)" }
+        } catch { tokenError = UserMessage.text(error) }
     }
 
     // MARK: Move Store
@@ -322,7 +333,7 @@ final class PortalModel {
     var originCards: [ModelCard] {
         guard let apps else { return [] }
         return ModelsLibrary.cards(catalogue: catalogue, apps: apps, installs: installs, installed: installedBlobs,
-                                   installedAppIds: Set(installedURLs.keys), downloads: downloads, filter: modelFilter)
+                                   installedBundleIds: installedBundleIds, rules: requirementRules, downloads: downloads, filter: modelFilter)
     }
 
     /// The sections of the Models view, in the mockup's order; every section when no chip is chosen, else that one.
@@ -344,21 +355,22 @@ final class PortalModel {
     var allCards: [ModelCard] {
         guard let apps else { return [] }
         return ModelsLibrary.cards(catalogue: catalogue, apps: apps, installs: installs, installed: installedBlobs,
-                                   installedAppIds: Set(installedURLs.keys), downloads: downloads)
+                                   installedBundleIds: installedBundleIds, rules: requirementRules, downloads: downloads)
     }
 
     func start() async {
         guard !started else { return }
         started = true
+        selfUpdate.start()
         loadToken()
-        do { apps = try AppsCatalogue.bundled() } catch { loadError = "apps.json: \(error)" }
+        do { apps = try AppsCatalogue.bundled() } catch { loadError = "The list of apps could not be read. Reinstall Quantum Portal." }
         sweepInterruptedInstalls()
         do {
             try await host.open()
             catalogue = try await host.cachedCatalogue()
             storeAvailable = true
         } catch {
-            loadError = "Store at \(storeRoot.path): \(error)"
+            loadError = "Store at \(storeRoot.path): \(UserMessage.text(error))"
         }
         await reload()
         observeStore()
@@ -485,6 +497,16 @@ final class PortalModel {
             }
         }
         installedURLs = urls
+        installedBundleIds = ModelUsage.installedBundleIds(
+            candidates: Array(Set(apps.apps.map(\.bundleId) + installs.requirements.map(\.app))),
+            ownBundleId: Bundle.main.bundleIdentifier,
+            isInstalled: { [locator, justInstalled] in locator.locate(bundleId: $0) != nil || justInstalled[$0] != nil })
+        var own: [String: [String: Bool]] = [:]
+        for id in installedBundleIds {
+            let url = justInstalled[id]?.url ?? locator.locate(bundleId: id)?.url
+            if let url, let mine = RequirementRules.read(appURL: url) { own[id] = mine }
+        }
+        requirementRules = RequirementRules(own: own, apps: apps)
         rows = Library.rows(apps: apps, catalogue: catalogue, installs: installs, installedVersions: versions, releases: releases,
                             downloads: downloads)
         breakdown = StorageMath.breakdown(installed: installedBlobs, apps: apps)
@@ -501,10 +523,6 @@ final class PortalModel {
     /// Get / Update from the hero. A running app is asked to quit first.
     func requestInstall(_ row: AppRow) {
         guard installSweepDone, let release = row.release, !appOps.isBusy(row.id) else { return }
-        guard row.entry.bundleId != Bundle.main.bundleIdentifier else {
-            notice = Notice(style: .info, text: "Quantum Portal does not update itself yet. Version \(AppVersion.label(release.version)) is available on GitHub.")
-            return
-        }
         let target: InstallTarget
         let isUpdate: Bool
         if let url = installedURLs[row.id] { target = .replace(url); isUpdate = true }
@@ -587,9 +605,11 @@ final class PortalModel {
 
     func requestRemove(modelId: String) {
         guard let apps, !ops.isBusy(modelId),
-              let plan = RemovalPlan.make(modelId: modelId, installs: installs, installed: installedBlobs, apps: apps)
+              let plan = RemovalPlan.make(modelId: modelId, installs: installs, installed: installedBlobs,
+                                          installedBundleIds: installedBundleIds, names: ModelUsage.names(apps: apps)),
+              allCards.first(where: { $0.modelId == modelId })?.isLocked != true   // locked: nothing to confirm
         else { return }
-        let name = entry(modelId)?.displayName ?? modelId
+        let name = entry(modelId)?.displayName ?? ModelsLibrary.namesOfModelsOutsideTheCatalogue[modelId] ?? modelId
         let icon = apps.apps.first { a in a.requirements.contains { $0.modelId == modelId } }?.appId
         removeRequest = RemoveRequest(plan: plan, displayName: name, iconAppId: icon)
     }

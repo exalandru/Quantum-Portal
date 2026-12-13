@@ -225,7 +225,7 @@ public actor ReleaseClient {
         let data: Data, http: HTTPURLResponse
         do { (data, http) = try await fetcher.fetch(req) } catch {
             if let cachedBody { return ReleaseParser.parse(cachedBody, owner: owner, repo: repo) }
-            return .network((error as? URLError)?.localizedDescription ?? "\(error)")
+            return .network(UserMessage.text(error))
         }
         switch http.statusCode {
         case 200:
@@ -276,7 +276,7 @@ public actor ReleaseClient {
         let data: Data, http: HTTPURLResponse
         do { (data, http) = try await fetcher.fetch(req) } catch {
             if let cachedBody { return .body(cachedBody) }
-            return .failed((error as? URLError)?.localizedDescription ?? "\(error)")
+            return .failed(UserMessage.text(error))
         }
         switch http.statusCode {
         case 200:

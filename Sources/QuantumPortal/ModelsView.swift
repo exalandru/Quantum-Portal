@@ -11,6 +11,7 @@ struct ModelsView: View {
             // The chip row pins to the top while the sections scroll under it (mockup `.kinds`: sticky).
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 header.padding(.bottom, Theme.s3)
+                stateLines.padding(.bottom, Theme.s3)
                 StorageCard().padding(.bottom, Theme.s4)
                 if portal.catalogue == nil || portal.allCards.isEmpty {
                     QHint(portal.catalogue == nil ? "The model catalogue is not available yet" : "No models match this filter")
@@ -23,6 +24,16 @@ struct ModelsView: View {
             }
             .padding(.horizontal, Theme.s5).padding(.top, Theme.s4).padding(.bottom, Theme.s5)
         }
+    }
+
+    /// The catalogue state in words: the update sentence, and the entries this Portal could not read.
+    @ViewBuilder var stateLines: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let s = portal.catalogueFailure?.sentence { Text(s) }
+            if let s = CatalogueFailure.skippedEntriesLine(count: portal.catalogue?.skippedEntryCount ?? 0) { Text(s) }
+        }
+        .font(Theme.fontXS()).foregroundStyle(Theme.muted)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     var header: some View {
@@ -257,7 +268,7 @@ struct ModelCardView: View {
 
     var licenseLabel: String { card.entry.license.label ?? card.entry.license.name ?? card.entry.license.id }
 
-    var why: String { card.whyLine(apps: portal.apps) }
+    var why: String { card.whyLine }
 
     var defaultVariant: Variant { card.recommendedVariant(apps: portal.apps) }
 
@@ -271,10 +282,10 @@ struct ModelCardView: View {
                                 changing.toggle(); pick = nil
                             }
                         }
-                        // Optional models are removable here; one an installed app requires goes with that app.
-                        OverlayButton(symbol: "trash", help: card.removeHelp(apps: portal.apps),
-                                      enabled: card.isRemovable(apps: portal.apps)) { portal.requestRemove(modelId: card.modelId) }
-                        OverlayButton(symbol: "doc.text", help: "License") { portal.showLicense(card) }
+                        // A model an installed app needs is locked; the tooltip says by whom.
+                        OverlayButton(symbol: "trash", help: card.removeHelp,
+                                      enabled: card.isRemovable) { portal.requestRemove(modelId: card.modelId) }
+                        if !card.retired { OverlayButton(symbol: "doc.text", help: "License") { portal.showLicense(card) } }
                     }
                 } else if card.downloadingElsewhere != nil {
                     OverlayButton(symbol: "doc.text", help: "License") { portal.showLicense(card) }

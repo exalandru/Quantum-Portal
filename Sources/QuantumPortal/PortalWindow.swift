@@ -1,6 +1,7 @@
 import SwiftUI
 import PortalCore
 import QuantumUI
+import QuantumUpdates
 
 struct PortalWindow: View {
     @Environment(PortalModel.self) private var model
@@ -40,7 +41,7 @@ struct PortalToolbar: View {
                 QSegItem(id: PortalSection.activity, label: "Activity", count: model.runningCount > 0 ? model.runningCount : nil),
             ], selected: model.section) { model.section = $0 }
             Spacer(minLength: 0)
-            if let failure = model.catalogueFailure { QTag(failure.tagText, style: .warn, icon: failure == .offline ? "wifi.slash" : "exclamationmark.triangle") }
+            if let failure = model.catalogueFailure { QTag(failure.tagText, style: .warn, icon: failure == .offline ? "wifi.slash" : "exclamationmark.triangle").help(failure.sentence ?? failure.tagText) }
             QTag(model.machine, icon: "cpu")
             Button { Task { await model.refresh() } } label: {
                 QButtonLabel(symbol: "arrow.clockwise", title: "Check for Updates")
@@ -56,6 +57,27 @@ struct PortalToolbar: View {
     }
 }
 
+/// "Quantum Portal X is available": one small accent item in the status bar. Click opens the release page in the browser
+/// (Portal does not install itself); right-click hides this release's notice.
+struct PortalUpdateNotice: View {
+    let notifier: UpdateNotifier
+    let update: AvailableUpdate
+
+    var body: some View {
+        Button { NSWorkspace.shared.open(PortalSelfUpdate.releasePage(for: update)) } label: {
+            HStack(spacing: Theme.s1) {
+                Image(systemName: "arrow.down.circle").font(.system(size: 11))
+                Text(PortalSelfUpdate.noticeText(update))
+            }
+            .foregroundStyle(Theme.accent)
+        }
+        .buttonStyle(.plain)
+        .help("Opens the release page in your browser.")
+        .contextMenu { Button("Hide this notice") { notifier.dismiss() } }
+        .accessibilityIdentifier("status.update")
+    }
+}
+
 struct StatusBar: View {
     @Environment(PortalModel.self) private var model
 
@@ -64,6 +86,7 @@ struct StatusBar: View {
             Image(systemName: "externaldrive").font(Theme.icon(Theme.iconS))
             (Text("Store ") + Text(model.storeRoot.path).foregroundStyle(Theme.muted))
             Spacer(minLength: 0)
+            if let update = model.selfUpdate.available { PortalUpdateNotice(notifier: model.selfUpdate, update: update) }
             if let last = model.lastChecked {
                 (Text("Catalogue checked ") + Text(last, style: .relative).foregroundStyle(Theme.muted) + Text(" ago"))
             } else {

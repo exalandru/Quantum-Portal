@@ -102,7 +102,7 @@ struct SettingsSheet: View {
             line("Last refresh", portal.lastChecked.map { $0.formatted(date: .abbreviated, time: .standard) } ?? "Not yet this session (cached copy in use)", mono: false)
             line("Sequence", portal.catalogue.map { "\($0.sequence)" } ?? "\u{2014}")
             HStack {
-                if let failure = portal.catalogueFailure { QTag(failure.tagText, style: .warn, icon: failure == .offline ? "wifi.slash" : "exclamationmark.triangle") }
+                if let failure = portal.catalogueFailure { QTag(failure.tagText, style: .warn, icon: failure == .offline ? "wifi.slash" : "exclamationmark.triangle").help(failure.sentence ?? failure.tagText) }
                 Spacer(minLength: 0)
                 Button { Task { await portal.refresh() } } label: { QButtonLabel(symbol: "arrow.clockwise", title: "Refresh now") }
                     .buttonStyle(QButtonStyle()).disabled(portal.refreshing)
@@ -156,7 +156,10 @@ struct MoveStoreSheet: View {
                     QBanner(style: .down) { Text(refusal).fontWeight(.semibold).foregroundStyle(Theme.text) }
                 } else {
                     QBanner(style: .info) {
-                        Text("The files are copied and checked first; the old copy is deleted only afterwards. Quit the apps that use the models before you start.")
+                        VStack(alignment: .leading, spacing: Theme.s1) {
+                            Text("The files are copied and checked first; the old copy is deleted only afterwards. Quit the apps that use the models before you start.")
+                            Text(MoveStoreCheck.confirmationNotes.joined(separator: " "))
+                        }
                     }
                 }
                 VStack(alignment: .leading, spacing: Theme.s2) {

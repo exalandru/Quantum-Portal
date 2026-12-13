@@ -127,7 +127,7 @@ final class AppInstallCenter {
     }
 
     static func message(_ error: Error) -> String {
-        (error as? LocalizedError)?.errorDescription ?? (error as? URLError)?.localizedDescription ?? "\(error)"
+        UserMessage.text(error)
     }
 
     /// Caption of a running install.

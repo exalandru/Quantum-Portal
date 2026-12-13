@@ -132,6 +132,25 @@ final class CatalogueFailureTests: XCTestCase {
         XCTAssertEqual(CatalogueFailure.classify(FormatError.invalidSequence(0)), .refused)
     }
 
+    func testUpdateRequiredIsItsOwnOutcome() {
+        for reason in [UpdateReason.schema("quantum-catalog/2"), .storeClient(9), .minClient(9)] {
+            XCTAssertEqual(CatalogueFailure.classify(StoreError.updateRequired(reason)), .updateRequired)
+        }
+        XCTAssertEqual(CatalogueFailure.updateRequired.tagText, "Update Quantum Portal")
+        XCTAssertNotEqual(CatalogueFailure.updateRequired.tagText, CatalogueFailure.offline.tagText)
+        XCTAssertNotEqual(CatalogueFailure.updateRequired.tagText, CatalogueFailure.refused.tagText)
+        let sentence = CatalogueFailure.updateRequired.sentence
+        XCTAssertEqual(sentence, "This version of Quantum Portal cannot read the model catalogue or the model store. Update Quantum Portal, then try again.")
+        XCTAssertNil(CatalogueFailure.offline.sentence)
+        XCTAssertNil(CatalogueFailure.refused.sentence)
+    }
+
+    func testSkippedEntriesLine() {
+        XCTAssertNil(CatalogueFailure.skippedEntriesLine(count: 0))
+        XCTAssertEqual(CatalogueFailure.skippedEntriesLine(count: 1), "1 model needs a newer version of Quantum Portal.")
+        XCTAssertEqual(CatalogueFailure.skippedEntriesLine(count: 3), "3 models need a newer version of Quantum Portal.")
+    }
+
     func testEverythingElseIsOffline() {
         XCTAssertEqual(CatalogueFailure.classify(URLError(.notConnectedToInternet)), .offline)
         XCTAssertEqual(CatalogueFailure.classify(StoreError.http(503)), .offline)

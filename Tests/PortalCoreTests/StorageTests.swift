@@ -75,15 +75,15 @@ final class StorageTests: XCTestCase {
         let installed = [inst("q", .q8, [("z", 10)])]
         func ids(_ f: ModelFilter) -> [String] {
             ModelsLibrary.cards(catalogue: cat, apps: apps, installs: Installs(requirements: [], installed: []),
-                                installed: installed, installedAppIds: ["a"], filter: f).map(\.modelId)
+                                installed: installed, installedBundleIds: ["com.exalandru.a"], filter: f).map(\.modelId)
         }
         XCTAssertEqual(ids(.all), ["q", "c", "p"])           // installed first, then by name
         XCTAssertEqual(ids(.published), ["q"])
         XCTAssertEqual(ids(.converted), ["c"])
         XCTAssertEqual(ids(.available), ["c", "p"])
         let q = ModelsLibrary.cards(catalogue: cat, apps: apps, installs: Installs(requirements: [], installed: []),
-                                    installed: installed, installedAppIds: ["a"])[0]
-        XCTAssertEqual(q.neededBy, ["a"])
+                                    installed: installed, installedBundleIds: ["com.exalandru.a"])[0]
+        XCTAssertEqual(q.neededBy, [])   // no requirement record in the store: nothing needs it
         XCTAssertEqual(q.installedBytes, 10)
     }
 }
@@ -128,7 +128,7 @@ final class SectionTests: XCTestCase {
         let have = [InstalledBlobs(modelId: "img-b", variant: .q8, release: 1, blobs: ["a": 1]),
                     InstalledBlobs(modelId: "up", variant: .q8, release: 1, blobs: ["b": 1])]
         func cards(_ f: ModelFilter = .all) -> [ModelCard] {
-            ModelsLibrary.cards(catalogue: cat, apps: apps, installs: none, installed: have, installedAppIds: [], filter: f)
+            ModelsLibrary.cards(catalogue: cat, apps: apps, installs: none, installed: have, installedBundleIds: [], filter: f)
         }
         let all = cards()
         let g = ModelsLibrary.groups(visible: all, all: all)
@@ -146,7 +146,7 @@ final class SectionTests: XCTestCase {
         XCTAssertEqual(avail[1].cards.map(\.modelId), ["img-a", "img-c"])
         // no model without a kind: no Other section
         let known = Catalogue(sequence: 25, generatedAt: "t", models: [e("v", kind: "video")])
-        let kc = ModelsLibrary.cards(catalogue: known, apps: apps, installs: none, installed: [], installedAppIds: [])
+        let kc = ModelsLibrary.cards(catalogue: known, apps: apps, installs: none, installed: [], installedBundleIds: [])
         XCTAssertEqual(ModelsLibrary.groups(visible: kc, all: kc).map(\.section), ModelSection.standard)
     }
 
@@ -169,7 +169,7 @@ final class SectionTests: XCTestCase {
             e("heartmula-3b", kind: "music", name: "HeartMuLa 3B"), e("stylus-4b", kind: "text"),
         ])
         let cards = ModelsLibrary.cards(catalogue: cat, apps: apps, installs: Installs(requirements: [], installed: []),
-                                        installed: [], installedAppIds: [])
+                                        installed: [], installedBundleIds: [])
         func card(_ id: String) -> ModelCard { cards.first { $0.modelId == id }! }
         XCTAssertEqual(card("heartmula-tokenizer").usedBy, ["HeartMuLa 3B"])           // partner named by the catalogue
         XCTAssertEqual(card("qwen3-vl-32b-text-encoder").usedBy, ["MiniMax H3-Image"])  // partner outside the catalogue

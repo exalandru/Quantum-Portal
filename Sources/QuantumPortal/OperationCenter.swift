@@ -206,11 +206,7 @@ final class OperationCenter {
         states[key] = s
     }
 
-    static func message(_ error: Error) -> String {
-        if let e = error as? StoreError { return "\(e)" }
-        if let e = error as? URLError { return e.localizedDescription }
-        return (error as? LocalizedError)?.errorDescription ?? "\(error)"
-    }
+    static func message(_ error: Error) -> String { UserMessage.text(error) }
 }
 
 /// Lets one value through per `interval` (progress callbacks fire per 64 KB chunk).

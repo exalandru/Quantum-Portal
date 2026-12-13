@@ -31,7 +31,7 @@ final class StoreSyncTests: XCTestCase {
         XCTAssertEqual(downloads.map(\.bundleId), ["com.exalandru.qis"])
         let cat = Catalogue(sequence: 1, generatedAt: "t", models: [entry("qwen")])
         let none = Installs(requirements: [], installed: [])
-        let card = ModelsLibrary.cards(catalogue: cat, apps: apps(), installs: none, installed: [], installedAppIds: [], downloads: downloads)[0]
+        let card = ModelsLibrary.cards(catalogue: cat, apps: apps(), installs: none, installed: [], installedBundleIds: [], downloads: downloads)[0]
         XCTAssertEqual(card.downloadingElsewhere?.bundleId, "com.exalandru.qis")
         XCTAssertFalse(card.isInstalled)
         let row = Library.rows(apps: apps(), catalogue: cat, installs: none, installedVersions: [:], downloads: downloads)[0].models[0]
@@ -39,7 +39,7 @@ final class StoreSyncTests: XCTestCase {
         XCTAssertEqual(row.state, .notInstalled)
 
         // Nothing recorded → the plain "Not installed" state.
-        XCTAssertNil(ModelsLibrary.cards(catalogue: cat, apps: apps(), installs: none, installed: [], installedAppIds: [])[0].downloadingElsewhere)
+        XCTAssertNil(ModelsLibrary.cards(catalogue: cat, apps: apps(), installs: none, installed: [], installedBundleIds: [])[0].downloadingElsewhere)
 
         // The record goes with the download; the Portal sees it end.
         tracker.finish()

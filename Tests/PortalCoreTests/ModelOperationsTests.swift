@@ -131,13 +131,15 @@ final class ModelOperationsTests: XCTestCase {
         _ = try await ModelOperations.get(store: store, entry: entry, variant: .q4, holders: holders, transport: t, acceptLicense: acceptAll)
         _ = try await ModelOperations.get(store: store, entry: other, variant: .native, holders: holders, transport: t, acceptLicense: acceptAll)
 
+        let bundles: Set<String> = ["com.exalandru.qa", "com.exalandru.qb"]
         let installs = try await store.installs()
         let blobs = InstalledBlobs.load(layout: layout, installs: installs)
         XCTAssertEqual(blobs.count, 3)
-        let plan = try XCTUnwrap(RemovalPlan.make(modelId: "fm", installs: installs, installed: blobs, apps: apps))
+        let plan = try XCTUnwrap(RemovalPlan.make(modelId: "fm", installs: installs, installed: blobs, installedBundleIds: bundles, names: ModelUsage.names(apps: apps)))
         XCTAssertEqual(plan.variants.sorted { $0.rawValue < $1.rawValue }, [.q4, .q6])
         XCTAssertEqual(plan.bytesFreed, 50_000 + 200_000 + 200_000)
-        XCTAssertEqual(plan.appNames, ["Quantum A", "Quantum B"])
+        // Names come from the store's requirement records (only A holds one here), not from apps.json (A and B list the model).
+        XCTAssertEqual(plan.appNames, ["Quantum A"])
 
         let outcome = try await ModelOperations.remove(store: store, plan: plan)
         XCTAssertEqual(outcome.gc.removedBlobBytes, plan.bytesFreed)
@@ -145,7 +147,7 @@ final class ModelOperationsTests: XCTestCase {
         let after = try await store.installs()
         XCTAssertEqual(after.installed.map(\.modelId), ["keep"])
         XCTAssertEqual(blobFiles(layout).count, 1)
-        XCTAssertNil(RemovalPlan.make(modelId: "fm", installs: after, installed: InstalledBlobs.load(layout: layout, installs: after), apps: apps))
+        XCTAssertNil(RemovalPlan.make(modelId: "fm", installs: after, installed: InstalledBlobs.load(layout: layout, installs: after), installedBundleIds: bundles, names: ModelUsage.names(apps: apps)))
     }
 }
 

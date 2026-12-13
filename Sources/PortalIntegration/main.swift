@@ -208,7 +208,8 @@ case "3":
 case "4":
     let installs = try await store.installs()
     let blobs = InstalledBlobs.load(layout: store.layout, installs: installs)
-    guard let plan = RemovalPlan.make(modelId: "seedvr2-3b", installs: installs, installed: blobs, apps: apps) else { fatalError("not installed") }
+    guard let plan = RemovalPlan.make(modelId: "seedvr2-3b", installs: installs, installed: blobs,
+                                          installedBundleIds: Set(apps.apps.map(\.bundleId)), names: ModelUsage.names(apps: apps)) else { fatalError("not installed") }
     log("SHEET: variants \(plan.variants.map(\.rawValue)), \"\(plan.usageSentence)\", bytes freed \(gb(plan.bytesFreed)) (\(Library.formatBytes(plan.bytesFreed)))")
     let usedBefore = try await installedBytes().total, diskBefore = diskBytes()
     let o = try await ModelOperations.remove(store: store, plan: plan)
