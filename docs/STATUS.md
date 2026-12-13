@@ -19,7 +19,7 @@ The suite is on release candidates and stays there until Developer ID exists (ow
 | QuantumMusicComposer (QMC) | `v1.1.0-rc.2` (stable `v1.0.0` predates the store) | public, pushed |
 | QuantumMediaEncoder (QME) | `v1.1.0-rc.1` (stable `v1.0.0`) | public, pushed |
 | QuantumPortal | `v1.0.0-rc.2` | public, pushed |
-| QuantumKit | no tag, no version | public, pushed |
+| QuantumKit | `v1.0.0-rc.1` (local tag, not pushed) | public, pushed |
 | QuantumPublish | none (tooling) | private, pushed |
 | QuantumStylus | model published as Stylus 4B 1.0 | private, 2 commits not pushed |
 
@@ -40,8 +40,8 @@ The suite is on release candidates and stays there until Developer ID exists (ow
    not know, and erases unknown fields when it rewrites `installs.json`. A build that ships with this decoder breaks at the
    first format addition.
 3. **The corrections of the 2026-12-13 audit** (plan below), then rc.3.
-4. **Reproducible builds.** Every app takes QuantumKit by relative path and QuantumKit has no tag: nothing records which
-   QuantumKit commit a tagged app was built from, and no README says how to check it out.
+4. **Reproducible builds**: addressed for published builds by `make release` and `QUANTUMKIT_VERSION` (lot R); QuantumKit is
+   still taken by relative path, to revisit at the stable release.
 5. **A real run of the released apps on a clean account**: first launch with no models, a download interrupted and resumed,
    two apps open during a download, an app update through Portal. None of this has been witnessed.
 
@@ -54,7 +54,7 @@ The suite is on release candidates and stays there until Developer ID exists (ow
 | I | QIS | LICENSE and notices in the app, quit confirmation for hidden results, per-row library decoding, newer-schema refusal, filter pre-flight, README | done (`51d8856`). **Open:** 9 upstream licence texts still marked `licence text to add` in `THIRD-PARTY-NOTICES.md` (ideogram4.6, lightx2v, three credit-only LTX ports, Skywork, Krea 2 Community, EVA-02) |
 | M | QMC, QME | QMC: MiniMax peak 15.82 GB and pre-flight, licence text, audio assertions, tolerant settings. QME: alpha warning, tolerant queue and presets, HDR wording | done (`76591bf`, `fc141bf`). The real MiniMax serve test was compiled, not run. **Open:** a QMC library of a newer version stops the app at launch without a dialog; `presets.json` has no version field |
 | P | Portal | use and lock from the store records and each installed app's own requirements file, models outside the catalogue listed, plain errors, Move Store wording, Portal update notice | done (`490398e`). Nothing seen in a running app |
-| R | all | `make release` guard (explicit pre-release marker, QuantumKit on a tag), QuantumKit tag, rc.3 builds and publication | not started |
+| R | all | `make release` in every app (`scripts/release-guard.sh`: explicit `PRERELEASE`, committed tree, QuantumKit on the tag of `QUANTUMKIT_VERSION`); QuantumKit tagged `v1.0.0-rc.1` (local) | guard and tag done, refusals checked by hand. **Waiting for the owner:** push, rc.3 builds and publication |
 
 None of the lots was looked at in a running app: every new sentence, alert and banner is unit-tested only.
 Known flaky test: QMC `StoreUITests.testTheWarmEngineHoldsTheLeaseUntilItUnloadsOrQuits` (timing; failed once in three runs on 2026-12-13).
@@ -69,10 +69,8 @@ Taken on 2026-12-13:
 | Import of pre-store data (QU 1.0.0 under `com.exalandru.qvu`, old `models/` folders of QIS and QMC) | Not done: the apps have no users. |
 | Rotated video in QU | The rotation is applied. |
 | ProRes 4444 alpha in QME | For now a warning on the job card and a corrected mockup. Carrying alpha comes later. |
-| "Test versions" | Off by default. |
-
-Consequence to confirm with the owner: with "Test versions" off, a fresh Portal offers only final releases, and the only
-finals today predate the shared store (QIS 3.0.0, QU 1.0.0 as Quantum Video Upscaler, QMC 1.0.0, QME 1.0.0).
+| "Test versions" | Follows the kind of build until the user chooses: on in a release candidate, off in a final. |
+| Space check before a render in QU | After rc.3 (needs a size model per stage). |
 | "Skywork Inside" mention for SkyReels | Not now. |
 
 Waiting for the owner:
