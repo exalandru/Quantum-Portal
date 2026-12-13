@@ -49,12 +49,15 @@ The suite is on release candidates and stays there until Developer ID exists (ow
 
 | Lot | Repository | Content | State |
 |---|---|---|---|
-| K | QuantumKit, store spec | tolerant decoding per entry, update-required outcome, store client gate, rewrite that preserves unknown content, free space on the blob volume, human error messages, non-finite filter score, "test versions" off by default | running |
-| U | QU | rotated video, damaged or unknown saved jobs reported instead of dropped, MIT notice texts, output-volume space check, README | after K |
-| I | QIS | LICENSE and third-party notices in the app, held outputs at quit, per-row decoding of the library, filter pre-flight before the GPU job, README privacy line | after K |
-| M | QMC, QME | QMC: MiniMax memory table and q4 recommendation, licence text, content assertions in the serve test. QME: alpha warning on the job card, stale HDR texts, tolerant queue and presets, README | after K |
-| P | Portal | removal lock from the store's requirement records, error texts, Move Store wording, Portal's own update | after K |
-| R | all | `make release` guard (explicit pre-release marker, QuantumKit on a tag), QuantumKit tag, rc.3 | after the others |
+| K | QuantumKit, store spec | tolerant decoding per entry, update-required outcome, store client gate, rewrite that preserves unknown content, free space on the blob volume, plain error messages, non-finite filter score, "test versions" off by default | done (`3a9fdb4`); proven by 291 tests and three mutations; no real full disk, second volume or two app versions side by side |
+| U | QU | rotated video applied, unreadable saved jobs and tabs kept and reported, MIT texts, README | done (`f85044a`); reader proven on generated fixtures against AVFoundation, no real phone clip rendered. **Not done:** the space check before a render (the app has no size estimate for video or for scratch files) |
+| I | QIS | LICENSE and notices in the app, quit confirmation for hidden results, per-row library decoding, newer-schema refusal, filter pre-flight, README | done (`51d8856`). **Open:** 9 upstream licence texts still marked `licence text to add` in `THIRD-PARTY-NOTICES.md` (ideogram4.6, lightx2v, three credit-only LTX ports, Skywork, Krea 2 Community, EVA-02) |
+| M | QMC, QME | QMC: MiniMax peak 15.82 GB and pre-flight, licence text, audio assertions, tolerant settings. QME: alpha warning, tolerant queue and presets, HDR wording | done (`76591bf`, `fc141bf`). The real MiniMax serve test was compiled, not run. **Open:** a QMC library of a newer version stops the app at launch without a dialog; `presets.json` has no version field |
+| P | Portal | use and lock from the store records and each installed app's own requirements file, models outside the catalogue listed, plain errors, Move Store wording, Portal update notice | done (`490398e`). Nothing seen in a running app |
+| R | all | `make release` guard (explicit pre-release marker, QuantumKit on a tag), QuantumKit tag, rc.3 builds and publication | not started |
+
+None of the lots was looked at in a running app: every new sentence, alert and banner is unit-tested only.
+Known flaky test: QMC `StoreUITests.testTheWarmEngineHoldsTheLeaseUntilItUnloadsOrQuits` (timing; failed once in three runs on 2026-12-13).
 
 ## Decisions
 
@@ -67,6 +70,9 @@ Taken on 2026-12-13:
 | Rotated video in QU | The rotation is applied. |
 | ProRes 4444 alpha in QME | For now a warning on the job card and a corrected mockup. Carrying alpha comes later. |
 | "Test versions" | Off by default. |
+
+Consequence to confirm with the owner: with "Test versions" off, a fresh Portal offers only final releases, and the only
+finals today predate the shared store (QIS 3.0.0, QU 1.0.0 as Quantum Video Upscaler, QMC 1.0.0, QME 1.0.0).
 | "Skywork Inside" mention for SkyReels | Not now. |
 
 Waiting for the owner:
@@ -90,7 +96,7 @@ Findings that are in a lot are listed in the plan and not repeated here. Open an
 | # | Where | Severity | Finding | Direction |
 |---|---|---|---|---|
 | S1 | Portal | High (interim, known) | Any validly signed bundle installs; trust is the GitHub account plus SHA-256 | set the team constant with Developer ID (ADR 0005) |
-| S2 | Kit | High | Blob relocation holds the store lock and the store actor for the whole copy: every other app waits with no message, no progress, no cancel. Unfinished downloads are discarded by a move | copy outside the lock, lock only for the commit; spec amendment. Lot P words the wait in the UI meanwhile |
+| S2 | Kit | High | Blob relocation holds the store lock and the store actor for the whole copy: every other app waits with no message, no progress, no cancel. Unfinished downloads are discarded by a move | copy outside the lock, lock only for the commit; spec amendment. The Move Store confirmation says so since lot P |
 | S3 | Kit | Medium | "Downloading in <App>" can stay in the other apps after the downloading app crashed or quit: nothing re-checks it without a store event | re-check on a timer while a foreign download is shown |
 | S4 | Kit | Medium | Waiting for another app's blob part lock cannot be cancelled | non-blocking lock in a cancellable loop |
 | S5 | Kit | Medium | No catalogue signature (decision above) | — |
