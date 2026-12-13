@@ -108,8 +108,14 @@ Identifiers:
 
 ### 2.2 Field rules
 
-- `schema` MUST be `quantum-model/1`. A client MUST refuse an unknown **major** (`quantum-model/2`)
-  and MUST ignore unknown fields (additive evolution within `/1`).
+- `schema` is `quantum-model/<major>` or `quantum-model/<major>.<minor>` (§2.4). A client reads `quantum-model/1` and any
+  `quantum-model/1.<minor>`, and MUST ignore unknown fields (additive evolution within `/1`). A higher **major** is "update
+  required" (§2.4), never "corrupt".
+- `requires.storeClient` is the version of the store client protocol the manifest needs (an integer; the QuantumKit constant
+  `StoreClient.version` is the one a build speaks, today `1`). A client whose version is LOWER than `requires.storeClient`
+  MUST NOT install and MUST NOT resolve that manifest: the outcome is "update required" for that model only, reported before
+  any blob is fetched. Other models are unaffected. A publisher raises it only when an older client would misread the model
+  (a new component layout, a new blob addressing), never for an additive field.
 - `engine.family` / `formatVersion` / `predicateVersion` are the engine's contract (today's
   QIS/QFM fields, unchanged meaning). An app MUST refuse a manifest whose `formatVersion` its
   engine does not support and report "app update required".
@@ -152,6 +158,35 @@ A client MUST check that fetched manifest and catalogue bytes are already canoni
 (parse → canonical re-encode → byte-equal) and refuse them otherwise. This rejects duplicate keys
 (JSON parsers silently keep one), non-integer or exponent numbers (`1e3`), and any whitespace, so
 the bytes a hash pins are exactly the bytes the client interprets.
+
+### 2.4 Schema identifiers, major and minor
+
+Every store document carries `schema`: `<name>/<major>` or `<name>/<major>.<minor>`, both numbers decimal digits only
+(`quantum-catalog/1`, `quantum-catalog/1.1`). This holds for the manifest, the catalogue, `store.json`, `installs.json`,
+download records and lease files (not for `quantum-requirements/1` and `apps.json`, which keep an exact identifier).
+
+- Same name and same major, any minor (or none): the client reads it. A minor adds fields and values; it never changes the
+  meaning of a field a major-`N` client knows.
+- Same name, **higher** major: the outcome is a typed *update required*, distinct from "corrupt" (the bytes are fine) and from
+  "offline" (the network is fine). The client shows "update the app", changes nothing on disk and, for a document the store
+  shares, refuses the operation that needed it.
+- A lower major, another name or an unparseable version: unsupported (refused as before).
+
+### 2.5 Tolerance: what a reader does with what it does not know
+
+A writer on a newer minor may add fields, enum values, variant keys and whole entries. A reader MUST never turn that into a
+guess:
+
+- **Unknown fields** are ignored when reading. A client that REWRITES `installs.json` or `store.json` keeps them (§4.1, §4.2).
+- **Catalogue entries** are read one at a time. An entry the client cannot fully understand is *skipped*, alone, and counted;
+  the rest of the catalogue is used. "Cannot fully understand" is: an unknown `origin`, `license.acceptance` or other enum value
+  the client needs, a missing required field, a field of the wrong type, or no known variant left (see below). The client MUST
+  NOT substitute a default for a value it does not know: an unknown `acceptance` is never read as `none`. The number of skipped
+  entries is shown to the user ("N models need a newer version of <app>.").
+- **Variant keys** that are not `q8`, `q6`, `q4`, `native` are left out of their entry (not shown, not installable). An entry
+  with no known variant left is skipped. A *writer* (the publish pipeline) MUST still refuse a key outside that set.
+- The rules of §1 (model id, unique ids) and the canonical-bytes rule (§2.3) are not tolerance: a catalogue that breaks them is
+  refused as a whole.
 
 ---
 
@@ -361,8 +396,17 @@ metadata always stays in the container. `tmp/` MUST be on the same volume as `bl
 
 ```json
 { "schema": "quantum-store/1", "blobRootBookmark": null, "lastCatalogSequence": 42,
-  "lastCatalogSha256": "…", "createdAt": "…" }
+  "lastCatalogSha256": "…", "createdAt": "…", "minClient": 1 }
 ```
+
+`minClient` (optional integer, additive within `/1`) is the lowest store client version (`requires.storeClient`, §2.2) allowed
+to use this store. A newer client sets it when it has changed the store in a way an older client would damage. A client whose
+version is LOWER than `minClient`, or that meets a `store.json` of a higher schema major, MUST refuse every operation of the
+store (open, read, install, resolve, GC) with "update required", before it reads or writes anything else, and MUST NOT
+modify `store.json`. It is re-read on every operation, so an update by another app takes effect without a restart.
+
+A client that rewrites `store.json` (a catalogue accepted, a relocation) changes only the fields it owns and carries every
+other field over unchanged, `minClient` included.
 
 The last accepted catalogue bytes are cached at `catalog.json` in the store root (offline use).
 A fetched catalogue with `sequence` lower than `lastCatalogSequence` is refused; with an equal
@@ -419,6 +463,13 @@ writes `downloads/paused-<bundleId>.json` (`[{"rowId","modelId","variant"}]`) an
 launch reads and deletes the file and offers Resume on those rows (Get resumes at the part's length, §5.1 step 3).
 
 ### 4.2 `installs.json`
+
+A client reads `requirements` and `installed` entry by entry. An entry it cannot decode (an unknown `variant` or `origin`, a
+missing field) is **not listed** as installed or required by that client, and is never modified or removed by it. When the
+client rewrites the file it keeps, byte for byte after canonical re-encoding: every unknown top-level field, every unknown field
+of an entry it does decode, and every entry it cannot decode. Identity of an entry, for matching the typed view to what is on
+disk, is its natural key: `(app, modelId, variant)` for a requirement, `(modelId, variant, release)` for an installed model; a
+key a client removed is removed, nothing else is merged.
 
 ```json
 { "schema": "quantum-installs/1",
@@ -490,7 +541,10 @@ manifest through the app's job, never from a file next to the weights.
   Delete non-live manifests (file + `installed` entry; manifest files with no `installed` entry
   are orphans and deleted too), then every blob referenced by no remaining manifest and by no live
   lease's `installDigests`. Then delete `tmp/*.part` files older than 24 h whose `<part>.lock` can
-  be taken without waiting. `*.lock` files are never deleted (deleting a lock file other processes
+  be taken without waiting. The blobs a manifest keeps alive are the `sha256` of `components.*.files[]` and `files.*`; a client that
+  cannot decode a kept manifest (or an `installs.json` entry, §4.2) reads these digests from the raw JSON and keeps those blobs
+  and that manifest file. Only if a kept manifest has no readable digests does GC refuse (a typed error) and delete nothing.
+  `*.lock` files are never deleted (deleting a lock file other processes
   wait on would let two downloaders write the same part).
 
 ### 5.4 Update
@@ -557,7 +611,11 @@ The per-app formats are removed, not read (no legacy, ADR 0002).
 - Golden JSON fixtures for manifest / catalogue / installs, with canonical-form hash vectors.
 - Store client tests: interrupted download + resume, bad sha256, two processes installing the
   same model, GC with blobs shared between variants, GC with a live lease, catalogue rollback
-  refusal, unknown schema major refusal.
+  refusal, unknown schema major refusal (update required).
+- Forward compatibility (QuantumKit `ForwardCompatibilityTests`): hand-written fixtures of a newer writer (a `q5` variant, an
+  unknown `origin`, `acceptance: "gated-v2"`, schema `quantum-catalog/1.1` and `/2`, an `installs.json` with an unknown
+  field, entry and top-level key, a `store.json` with `minClient`) must be read, skipped or refused as §2.4 and §2.5 say, and
+  a rewrite by this client must keep what it does not know.
 - `provenance.sources` rules (non-empty, 40-hex revisions, unique `(repo, revision)`, legacy keys refused)
   are covered by `FormatTests` in QuantumKit and the recipe tests in QuantumPublish.
 - Publish script dry-run on LTX-2.5 q8/q6: `common/` dedup measured (expected ≈ 2.7 GB of
@@ -581,3 +639,8 @@ The per-app formats are removed, not read (no legacy, ADR 0002).
 - **2026-12-11** — `kind` gains `safety` (safety classifiers, §3.2): additive, no schema change. Older readers decode it as an
   unknown kind and list it under "Other". First model: `content-filter-freepik`.
 - **2026-12-11** — §4.4 (additive): `storeChanged` notification + file watching, `downloads/` in-progress records (`quantum-download/1`) and paused-download files. Older writers that post nothing and write no record keep working: readers fall back to the file watcher, and their downloads show as before.
+- **2026-12-13** — Forward compatibility (§2.2 `requires.storeClient`, §2.4, §2.5, §4.1 `minClient`, §4.2, §5.3). Schema is
+  `<name>/<major>[.<minor>]`; a higher major is "update required"; per-entry tolerance in the catalogue (skip and count, never
+  guess); `store.json` gains the optional `minClient`; clients that rewrite `installs.json` / `store.json` keep what they do not
+  know; GC lists blobs from the raw JSON of a manifest it cannot decode. Additive within `/1`: no schema identifier changes,
+  and the readers that predate it are as strict as before.
