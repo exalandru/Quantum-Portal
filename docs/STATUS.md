@@ -34,8 +34,8 @@ The suite is on release candidates and stays there until Developer ID exists (ow
 
 1. **Developer ID** (ADR 0005). Membership taken on 2026-12-13; the signing and notarization path is prepared
    ([RELEASING.md](RELEASING.md)) and has never run with a Developer ID. Until then Portal installs any validly signed bundle,
-   ad-hoc included (`requiredTeamID == nil`), the apps need "Open Anyway", and the App Group premise of ADR 0001 cannot be
-   witnessed.
+   ad-hoc included (`requiredTeamID == nil`), and the apps need "Open Anyway". The App Group container is no longer part of this: deferred
+   until a Mac App Store release is wanted (ADR 0001, amendment of 2026-12-13).
 2. **Format stability of the model store** (lot K, in progress). As read: one unknown variant key or enum value in the
    catalogue refuses the whole catalogue; an older app shows an empty store when a newer one has written a value it does
    not know, and erases unknown fields when it rewrites `installs.json`. A build that ships with this decoder breaks at the

@@ -43,4 +43,3 @@ four apps, or it would refuse the ad-hoc ones still online.
   (hardened runtime on the five apps, engine self-check of QIS under it).
 - The `notarized` clause of the Portal's requirement against a stapled app, with and without network.
 - The MLX engines doing real work under the hardened runtime (no entitlement is declared; none is expected to be needed).
-- The App Group container of ADR 0001 (it needs a provisioning profile decision; the store stays where it is).

@@ -2,7 +2,7 @@
 
 | # | Title | Status |
 |---|---|---|
-| [0001](0001-shared-model-store-location.md) | Shared model store lives in the suite App Group container | Accepted (premise to witness) |
+| [0001](0001-shared-model-store-location.md) | Shared model store location (per-user Library; App Group deferred) | Amended 2026-12-13 |
 | [0002](0002-content-addressed-store-and-manifest.md) | Content-addressed blob store and one suite manifest format | Accepted |
 | [0003](0003-prequantized-distribution-on-hf.md) | Models distributed pre-quantized (q8/q6/q4) on HF | Accepted; amended by 0006, 0009 |
 | [0004](0004-shared-code-quantumkit.md) | Shared code is a source-level package set (QuantumKit) | Accepted (mechanism, store client); engine extraction Proposed |

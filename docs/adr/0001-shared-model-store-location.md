@@ -1,7 +1,8 @@
-# ADR 0001 — Shared model store lives in the suite App Group container
+# ADR 0001 — Shared model store location (per-user Library; App Group deferred)
 
 ## Status
-Accepted (one premise to witness, see Validation)
+Amended 2026-12-13: the store stays at `~/Library/Application Support/com.exalandru.common`. The App Group container
+decided below is deferred until a sandboxed (Mac App Store) distribution is wanted; see the last amendment.
 
 ## Context
 
@@ -100,8 +101,21 @@ holds only the index (`store.json`, manifests, catalogue, leases), and the Porta
 `tmp/` to any folder or volume, recorded in `store.json` (`blobRootBookmark`, spec §4.3) and read by QuantumStore in
 every app. No app has a store-location preference of its own.
 
+## Amendment 2026-12-13 — the App Group container is deferred (owner decision)
+
+An App Group container is what sandboxed apps of one team need to share files. No suite app is sandboxed, the suite is
+distributed with a Developer ID outside the Mac App Store, and the owner does not plan a Mac App Store release for now.
+The per-user root of the previous amendment already gives every suite app the same store with no entitlement.
+
+Decision: `~/Library/Application Support/com.exalandru.common` (or `QP_STORE_ROOT`) is the store root, no longer an
+interim. No app carries the App Group entitlement, and the "premise to witness" of this ADR is not a release blocker.
+
+Reopen when a sandboxed distribution is wanted. Known then: the index (a few kilobytes) moves into the container; the
+model files are already relocatable (Move Store); engines run as child processes and the Portal's app installer do not
+fit the sandbox as they are, so that is a project of its own.
+
 ## Open questions
-- Team ID of the account that will notarize (the personal team vs another).
+None.
 
 ## References
 - Inventory run 2026-12-05 (this conversation); `Quantum Image Upscaler/src/app/Sources/qiu-smoke/main.swift:41`.
