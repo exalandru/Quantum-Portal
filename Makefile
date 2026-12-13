@@ -5,7 +5,7 @@ BUILD ?= $(shell git rev-list --count HEAD)
 PRERELEASE ?= rc.2
 APP := dist/Quantum Portal.app
 
-.PHONY: help sync test app dmg dmg-background dmg-preview run clean
+.PHONY: release help sync test app dmg dmg-background dmg-preview run clean
 
 help:
 	@echo "make test   unit tests (guarded: time and memory limit, kills helper processes)"
@@ -48,6 +48,12 @@ dmg-preview:
 
 run: app
 	open "$(APP)"
+
+# The only way to build what gets published: the kind of release is explicit (PRERELEASE=rc.N, or PRERELEASE= for a final), the tree is
+# committed, and ../QuantumKit sits on the tag of QUANTUMKIT_VERSION (scripts/release-guard.sh).
+release:
+	@scripts/release-guard.sh "$(origin PRERELEASE)"
+	$(MAKE) dmg
 
 clean:
 	rm -rf .build dist

@@ -201,18 +201,20 @@ final class PrereleaseTests: XCTestCase {
 
     // MARK: preferences and test seam
 
-    func testTestVersionsDefaultsOffAndPersists() {
+    func testTestVersionsFollowTheKindOfBuildAndPersist() {
         let name = "portal-test-\(UUID().uuidString)"
         let d = UserDefaults(suiteName: name)!
         addTeardownBlock { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
-        let prefs = PortalPreferences(defaults: d)
-        XCTAssertFalse(prefs.testVersions)                      // default: off
+        XCTAssertTrue(PortalPreferences(defaults: d, prereleaseBuild: true).testVersions)   // a release candidate offers them
+        XCTAssertEqual(PortalPreferences(defaults: d, prereleaseBuild: true).channel, .includingPrereleases)
+        let prefs = PortalPreferences(defaults: d, prereleaseBuild: false)
+        XCTAssertFalse(prefs.testVersions)                      // a final: off
         XCTAssertEqual(prefs.channel, .final)
         prefs.testVersions = true
         XCTAssertTrue(PortalPreferences(defaults: d).testVersions)
         XCTAssertEqual(PortalPreferences(defaults: d).channel, .includingPrereleases)
         prefs.testVersions = false
-        XCTAssertFalse(PortalPreferences(defaults: d).testVersions)
+        XCTAssertFalse(PortalPreferences(defaults: d, prereleaseBuild: true).testVersions)   // a stored choice wins
     }
 
     func testSeamParsesArgumentsAndFeedFetcherServesFiles() async throws {

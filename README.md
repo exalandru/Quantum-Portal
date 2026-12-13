@@ -78,7 +78,7 @@ huggingface.co only. The suite is free and open source, and stays so.
 3. Launch the Portal, open **Apps** and install the apps you want, then open **Models** to install their models.
 
 The first release is a release candidate (`v1.0.0-rc.1`, published as a GitHub pre-release). The Portal offers release candidates of the apps
-(`v1.1.0-rc.1`, shown as **1.1.0 RC 1**) while **Settings → Updates → Test versions** is on. It is off by default, so a new install is offered final releases only; a choice you
+(`v1.1.0-rc.1`, shown as **1.1.0 RC 1**) while **Settings → Updates → Test versions** is on. It is on by default in a release candidate of the Portal and off by default in a final; a choice you
 made earlier is kept. A release candidate you installed is updated to the final when it ships, never downgraded.
 
 ## Where your files are

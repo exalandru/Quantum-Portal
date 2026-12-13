@@ -4,12 +4,20 @@ import Foundation
 public struct PortalPreferences {
     public static let testVersionsKey = "testVersions"
     private let defaults: UserDefaults
+    private let prereleaseBuild: Bool
 
-    public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+    /// `prereleaseBuild`: the running Portal is itself a test version (`QuantumPrerelease` in its Info.plist).
+    public init(defaults: UserDefaults = .standard, prereleaseBuild: Bool = PortalPreferences.runningIsPrerelease()) {
+        self.defaults = defaults; self.prereleaseBuild = prereleaseBuild
+    }
+    public static func runningIsPrerelease(bundle: Bundle = .main) -> Bool {
+        !((bundle.object(forInfoDictionaryKey: "QuantumPrerelease") as? String) ?? "").isEmpty
+    }
 
-    /// "Test versions": offer `-rc.N` pre-releases next to finals. OFF until the user turns it on (owner decision); a stored choice is kept.
+    /// "Test versions": offer `-rc.N` pre-releases next to finals. By default a test version of the Portal offers them and a
+    /// final does not (owner decision 2026-12-13); a stored choice is kept.
     public var testVersions: Bool {
-        get { defaults.object(forKey: Self.testVersionsKey) as? Bool ?? false }
+        get { defaults.object(forKey: Self.testVersionsKey) as? Bool ?? prereleaseBuild }
         nonmutating set { defaults.set(newValue, forKey: Self.testVersionsKey) }
     }
 
