@@ -56,9 +56,10 @@ public enum AppsError: Error, Equatable, Sendable {
 extension AppsCatalogue {
     /// The GitHub owner of every app repository: a Portal constant, never data (spec §3.4).
     public static let githubOwner = "exalandru"
-    /// Team ID the apps must be signed with. `nil` until the suite has a Developer ID (ADR 0005, interim):
-    /// then ad-hoc signatures are accepted. A constant, never read from data.
-    public static let requiredTeamID: String? = nil
+    /// Team ID the apps must be signed with: the team of the Developer ID this Portal is itself signed with (ADR 0005).
+    /// A Portal that is not Developer ID signed (an ad-hoc test version, a development build) has none and accepts any
+    /// valid signature, ad-hoc included (the interim rule). Read from the running code's own signature, never from data.
+    public static let requiredTeamID: String? = SuiteSignature.ownDeveloperIDTeam()
     /// Every app page lives under this prefix (a Portal constant, never data).
     public static let websitePrefix = "https://www.exalandru.com/"
 

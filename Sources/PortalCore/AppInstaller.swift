@@ -365,8 +365,8 @@ public struct SecurityBundleInspector: BundleInspecting {
         }
         var requirement: SecRequirement?
         if let teamID {
-            let text = "anchor apple generic and certificate leaf[subject.OU] = \"\(teamID)\""
-            guard SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess else {
+            guard let text = SuiteSignature.requirementText(teamID: teamID),
+                  SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess else {
                 throw AppInstallError.signatureInvalid("bad team requirement")
             }
         }

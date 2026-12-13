@@ -75,7 +75,16 @@ final class AppCatalogueTests: XCTestCase {
             XCTAssertEqual($0 as? AppsError, .duplicateGithubRepo("Quantum-Image-Studio"))
         }
         XCTAssertEqual(AppsCatalogue.githubOwner, "exalandru")
-        XCTAssertNil(AppsCatalogue.requiredTeamID)
+        XCTAssertNil(AppsCatalogue.requiredTeamID, "the test runner is not Developer ID signed: the interim rule")
+        XCTAssertNil(SuiteSignature.ownDeveloperIDTeam())
+        // The requirement of a signed Portal parses, pins the team and asks for notarization; a malformed id gives none.
+        let text = try XCTUnwrap(SuiteSignature.requirementText(teamID: "AB12CD34EF"))
+        var requirement: SecRequirement?
+        XCTAssertEqual(SecRequirementCreateWithString(text as CFString, [], &requirement), errSecSuccess)
+        XCTAssertTrue(text.contains("certificate leaf[subject.OU] = \"AB12CD34EF\"") && text.hasSuffix(" and notarized"))
+        for bad in ["", "short", "AB12CD34EF\" or anchor apple", "ab12cd34ef", "AB12CD34EFG"] {
+            XCTAssertNil(SuiteSignature.requirementText(teamID: bad), bad)
+        }
     }
 
     func testUnknownSchemaRefused() throws {

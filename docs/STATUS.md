@@ -32,7 +32,8 @@ The suite is on release candidates and stays there until Developer ID exists (ow
 
 ## What blocks a stable release
 
-1. **Developer ID** (ADR 0005; membership renewed January 2027). Until then Portal installs any validly signed bundle,
+1. **Developer ID** (ADR 0005). Membership taken on 2026-12-13; the signing and notarization path is prepared
+   ([RELEASING.md](RELEASING.md)) and has never run with a Developer ID. Until then Portal installs any validly signed bundle,
    ad-hoc included (`requiredTeamID == nil`), the apps need "Open Anyway", and the App Group premise of ADR 0001 cannot be
    witnessed.
 2. **Format stability of the model store** (lot K, in progress). As read: one unknown variant key or enum value in the
