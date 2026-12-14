@@ -41,6 +41,8 @@ four apps, or it would refuse the ad-hoc ones still online.
 
 - Witnessed 2026-12-14: QME 1.1.0 rc.3 built with `make release`, app and image notarized (Accepted), stapled, and
   accepted by `spctl` (source=Notarized Developer ID). Identity: `Developer ID Application: CORIN ALEXANDRU (J6LR8698CC)`.
-- The four other apps have not been notarized yet; the MLX engines have not done real work under the hardened runtime.
+- Witnessed 2026-12-14: the first finals (QIS 3.1.0, QU 1.1.0, QMC 1.1.0, QME 1.1.0, Portal 1.0.0) built with
+  `make release PRERELEASE=`, notarized, stapled and published together; QIS and QU generated on the GPU from the
+  notarized builds (hardened runtime). QMC was not exercised on real work from its notarized build.
 - The `notarized` clause of the Portal's requirement against a stapled app, with and without network.
 - The MLX engines doing real work under the hardened runtime (no entitlement is declared; none is expected to be needed).
