@@ -10,10 +10,10 @@ CURRENT (observed 2026-12-05):
 
 | App | Model location | Notes |
 |---|---|---|
-| QIS | `~/Library/Application Support/com.exalandru.qis/models` | dev: `$QUANTUM_DEV_DATA/QIS/models` (106 GB) |
+| QIS | `~/Library/Application Support/com.exalandru.qis/models` | 106 GB in development |
 | QVU | `~/Library/Application Support/com.exalandru.qvu/models` | 20 GB installed |
 | QIU | `~/Library/Application Support/com.exalandru.qiu/models` | **reads QVU's directory** for SeedVR2 (hard-coded path) |
-| QFM | `~/Library/Application Support/com.exalandru.qfm/models` | dev: `$QUANTUM_DEV_DATA/QFM/models` (77 GB) |
+| QFM | `~/Library/Application Support/com.exalandru.qfm/models` | 77 GB in development |
 | QMC | `~/Library/Application Support/com.exalandru.qmc/models` | |
 
 Cross-app reuse already exists (QIU → QVU) but through another app's private directory,
@@ -66,7 +66,7 @@ client; no other model path exists in shipping code.**
 - + QIU no longer depends on QVU being installed.
 - − Requires the Team ID before the path is final; all apps must be re-signed with the group entitlement.
 - − External-volume support adds bookmark handling and an "store offline" state when the volume is unmounted.
-- − Dev tests that hard-code `$QUANTUM_DEV_DATA/<APP>/models` must resolve through the client
+- − Dev tests that hard-code a per-app `models` folder on a developer volume must resolve through the client
   (an env override for tests, e.g. `QUANTUM_STORE_ROOT`, is acceptable in test builds only).
 
 ## Validation
@@ -76,13 +76,13 @@ client; no other model path exists in shipping code.**
   files. Witness: two minimal signed apps, one sandboxed, read/write the same file. Until
   witnessed, the fallback is nothing — if it fails, this ADR is revisited, not patched.
 - Grep gate in each app's CI: no `Application Support/com.exalandru.*/models` and no
-  `$QUANTUM_DEV_DATA` in non-test sources.
+  developer-volume path in non-test sources.
 
 ## Amendment 2026-12-10 — interim per-user root until the apps are signed (user decision)
 
-Observed (audit of 2026-12-10): no build is signed with a Developer ID, so no app can hold the App Group
-entitlement, and the Portal, QU and QMC each resolved the store to `QP_STORE_ROOT`, else the development path
-`$QUANTUM_DEV_DATA/QuantumStore`. A build given to anyone else had no store.
+Observed (2026-12-10): no build is signed with a Developer ID, so no app can hold the App Group
+entitlement, and the Portal, QU and QMC each resolved the store to `QP_STORE_ROOT`, else a development path
+on an external volume. A build given to anyone else had no store.
 
 Decision: until the Developer ID exists, the store root is
 `~/Library/Application Support/com.exalandru.common`, or the path in `QP_STORE_ROOT` when it is set. One function

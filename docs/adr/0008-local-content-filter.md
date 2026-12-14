@@ -135,7 +135,7 @@ Invariants (replacing the first two):
   off, and never for a `required` model.
 
 Scope: Quantum Image Studio only; Quantum Upscaler is out of scope (owner, 2026-12-11).
-Open (`QuantumPortal/.hermes/decisions/2026-12-11/11-filtre-contenu.md`): classifier and threshold (benchmark recommends
+Open: classifier and threshold (benchmark recommends
 Freepik @0.5: 0.75 % false positives on ordinary images, 69.5 % recall on UnsafeBench sexual, 83 % on generated images).
 
 ## Consequences

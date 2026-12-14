@@ -98,7 +98,7 @@ Invariants:
   measured on LTX q8/q6).
 
 ## References
-- Manifests under `$QUANTUM_DEV_DATA/{QIS,QFM,QIU,QVU}/models/**`.
+- The `models/**` manifests of QIS, QFM, QIU and QVU.
 - ADR 0001, ADR 0003, ADR 0004.
 
 ## Note 2026-12-10

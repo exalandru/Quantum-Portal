@@ -46,7 +46,7 @@ Decisions: see [docs/adr/](adr/README.md). Current state and remaining work: [ST
 
 ## Workspace layout
 
-All suite repositories live together under `$QUANTUM_DEV_DATA/Projects/Quantum-Suite/` —
+All suite repositories live side by side in one workspace folder —
 the Portal, QuantumKit, QuantumPublish, QuantumStylus and every app repository. Suite-wide
 documentation stays in the Portal repository: the ADRs (`docs/adr/`), this vision, the store
 format spec (`docs/specs/`) and the suite-level plans.
@@ -71,7 +71,7 @@ these decisions are recorded now and executed later, one at a time.
   says a rewrite is too slow; the port needs the MTP head model, the draft/verify loop and KV rollback in Swift.
 - **MAGI-2 (Sand AI) video in QIS** — deferred 2026-12-12, too heavy for now (like H3 video). Tested locally
   through a community Python MLX port: 540p 10 s with audio in 1 h 35, peak 73 GB. Only a 4-bit variant fits 96 GB;
-  the native port is 2-3x the SkyReels one. Licences, memory and port lots: `.hermes/decisions/2026-12-12/1-magi2-integration.md`.
+  the native port is 2-3x the SkyReels one. Licences, memory and the port are the open questions.
 - **Under study** (no decision yet):
   - an Image/Text-to-3D-object app, in the style of Tripo;
   - a TTS / voice-cloning app in the style of Eleven Labs — worth building only if it adds

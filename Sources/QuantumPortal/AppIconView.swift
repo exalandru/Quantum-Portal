@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The suite icon of an app (`QuantumModels` resources, `img/<appId>.png`: one home for the Portal and the in-app Models sheet), installed or not.
 /// The Portal wears per-app colours the apps' own bundles do not carry yet, so it never reads the
-/// installed bundle's icon (`.hermes/mockups/qp-icon-colors.html`, variant A).
+/// installed bundle's icon (colour variant A).
 struct AppIconView: View {
     let appId: String
     let size: CGFloat

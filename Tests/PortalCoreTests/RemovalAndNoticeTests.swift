@@ -214,7 +214,7 @@ final class RetiredModelTests: XCTestCase {
 final class UserMessageTests: XCTestCase {
     // Every StoreError case; the Kit adds none without this list being extended (the switch below is exhaustive).
     static let storeErrors: [StoreError] = [
-        .integrity("$QUANTUM_DEV_DATA/QuantumStore-blobs/tmp/ab12.part"), .io(errno: 28, path: "$QUANTUM_DEV_DATA/QuantumStore-blobs/tmp/x.part"),
+        .integrity("/blobs/tmp/ab12.part"), .io(errno: 28, path: "/blobs/tmp/x.part"),
         .corrupt(path: "/x/installs.json"), .invalidDigest(String(repeating: "a", count: 64)), .notInstallable(.localConversion),
         .licenseDeclined, .http(404), .http(401), .http(403), .http(429), .http(503), .http(418), .noManifest(.q4),
         .manifestMismatch("sha256 \(String(repeating: "b", count: 64))"), .notCanonical,

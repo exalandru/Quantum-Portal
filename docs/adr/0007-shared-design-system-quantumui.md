@@ -17,7 +17,7 @@ CURRENT (measured 2026-12-05 on `src/app/Sources` of each app):
 - Non-UI app code also duplicated: `ModelInstaller.swift` (5 copies, 315–1024 lines),
   `HFAccess.swift` (3 copies, near-identical), `EngineHost.swift` (4 copies), `Paths.swift` (5).
   These are replaced by `QuantumStore` / `QuantumEngineHost` (ADR 0004), not by this ADR.
-- Each app's HTML mockups are its UI contract (`.hermes/mockups/UI-DIRECTION.md`); QME's
+- Each app's HTML mockups are its UI contract; QME's
   contract already states "QVU palette verbatim, Theme.swift must mirror them exactly" and a
   size system (32 / 28 / 22 px).
 - The Portal will need the same components (mockup `qp-main.html` uses the same tokens).
@@ -74,7 +74,7 @@ QME and the Portal) → `QuantumEngineHost` → `SeedVR2MLX`.
 
 ## References
 - Measurements: this conversation, 2026-12-05 (file names + `difflib` on `src/app/Sources`).
-- `QuantumVideoUpscaler/src/app/Sources/QVU/Theme.swift`; `QuantumMediaEncoder/.hermes/mockups/UI-DIRECTION.md`.
+- `QuantumVideoUpscaler/src/app/Sources/QVU/Theme.swift`.
 - ADR 0004.
 
 ## Note 2026-12-10

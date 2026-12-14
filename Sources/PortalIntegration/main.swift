@@ -96,7 +96,7 @@ case "refresh":
     log("catalogue sequence \(c.sequence), \(c.models.count) models")
 
 case "bench":
-    // P3 throughput witness: run with QP_STORE_ROOT=/Volumes/Media/QuantumStore-bench (fresh store, deleted afterwards).
+    // P3 throughput witness: run with QP_STORE_ROOT=<empty folder> (fresh store, deleted afterwards).
     let c = try await CatalogueClient().refresh(store: store, transport: transport)
     log("catalogue sequence \(c.sequence)")
     let e = try await entry("seedvr2-3b")
