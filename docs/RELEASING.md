@@ -37,9 +37,10 @@ build before the first notarized one) accepts any valid signature, ad-hoc includ
 Consequence for the switch: the first Developer ID Portal must be published together with Developer ID builds of the
 four apps, or it would refuse the ad-hoc ones still online.
 
-## Not witnessed yet (2026-12-13)
+## Witnessed and not witnessed
 
-- No build has been signed with a Developer ID or notarized: the path was exercised with a development certificate only
-  (hardened runtime on the five apps, engine self-check of QIS under it).
+- Witnessed 2026-12-14: QME 1.1.0 rc.3 built with `make release`, app and image notarized (Accepted), stapled, and
+  accepted by `spctl` (source=Notarized Developer ID). Identity: `Developer ID Application: CORIN ALEXANDRU (J6LR8698CC)`.
+- The four other apps have not been notarized yet; the MLX engines have not done real work under the hardened runtime.
 - The `notarized` clause of the Portal's requirement against a stapled app, with and without network.
 - The MLX engines doing real work under the hardened runtime (no entitlement is declared; none is expected to be needed).
