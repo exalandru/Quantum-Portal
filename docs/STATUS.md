@@ -153,7 +153,7 @@ ProRes 4444 does not carry alpha. v2: watch folders. Later: LUT, log, tone-map, 
 
 ### Portal, Kit, Publish
 - Portal: Apps, Models & storage, Activity, Settings, app install and update with test versions, live store sync, model
-  removal. Waiting: Developer ID (signature pin, notarization), HF sign-in for gated repositories.
+  removal. Waiting: HF sign-in for gated repositories.
 - Kit: `QuantumStore`, `QuantumUI`, `QuantumModels`, `QuantumRewriting`, `QuantumSafety` (Stylus input guard),
   `QuantumUpdates`, and the sub-package `ContentFilter`. ADR 0004 still describes products that do not exist and a
   dependency "by tag": to amend with the release-reproducibility item.
