@@ -1,6 +1,6 @@
 # Quantum Suite — status and remaining work
 
-State as observed on 2026-12-13 (git, GitHub and Hugging Face APIs, and a read-only review of every repository). This page
+State as observed on 2026-12-14 (git, GitHub and Hugging Face APIs, and a read-only review of every repository). This page
 is the suite-level index: the release state, what blocks a stable release, the work in progress, the open findings and the
 decisions waiting. Design decisions are in the ADRs ([adr/](adr/README.md)). Update this page when a line stops being
 true.
@@ -9,53 +9,47 @@ true.
 
 ## Release state
 
-The suite is on release candidates and stays there until Developer ID exists (owner decision 2026-12-13).
+The first finals signed with a Developer ID and notarized were published together on 2026-12-14.
 
 | Repository | Public release | Remote |
 |---|---|---|
-| QuantumImageStudio (QIS) | `v3.1.0-rc.2` (stable `v3.0.0` predates the store) | public, pushed |
-| QuantumUpscaler (QU) | `v1.1.0-rc.2` (stable `v1.0.0` shipped as Quantum Video Upscaler) | public, pushed |
-| QuantumMusicComposer (QMC) | `v1.1.0-rc.2` (stable `v1.0.0` predates the store) | public, pushed |
-| QuantumMediaEncoder (QME) | `v1.1.0-rc.1` (stable `v1.0.0`) | public, pushed |
-| QuantumPortal | `v1.0.0-rc.2` | public, pushed |
-| QuantumKit | `v1.0.0-rc.1` (local tag, not pushed) | public, pushed |
+| QuantumImageStudio (QIS) | `v3.1.0` | public, pushed |
+| QuantumUpscaler (QU) | `v1.1.0` | public, pushed |
+| QuantumMusicComposer (QMC) | `v1.1.0` | public, pushed |
+| QuantumMediaEncoder (QME) | `v1.1.0` | public, pushed |
+| QuantumPortal | `v1.0.0` | public, pushed |
+| QuantumKit | `v1.0.0` (the five apps are built against it) | public, pushed |
 | QuantumPublish | none (tooling) | private, pushed |
 | QuantumStylus | model published as Stylus 4B 1.0 | private, 2 commits not pushed |
 
 - Model catalogue (`quantum-suite/quantum-catalog`): sequence 38, 43 models. Every model id the apps require is in it,
   except `anima` and `minimax-h3-image`, which are local conversions (ADR 0006). `wan-2.2-t2v-a14b` is in the catalogue
   and no app requires it.
-- Every installed build is ad-hoc signed and not notarized.
+- Every published build is signed with `Developer ID Application: CORIN ALEXANDRU (J6LR8698CC)`, notarized and stapled
+  ([RELEASING.md](RELEASING.md)). Portal installs only notarized apps of its own team.
+- QIS and QU generated on the GPU from their notarized builds (hardened runtime). QMC and QME were not exercised on real
+  work from their notarized builds.
+- The App Group container is deferred until a Mac App Store release is wanted (ADR 0001, amendment of 2026-12-13).
 - Quantum Film Maker and Quantum Image Upscaler are retired (merged into QIS and QU). Their history is archived outside the suite.
 
-## What blocks a stable release
+## Not witnessed yet
 
-1. **Developer ID** (ADR 0005). Membership taken on 2026-12-13; the signing and notarization path is prepared
-   ([RELEASING.md](RELEASING.md)) and has never run with a Developer ID. Until then Portal installs any validly signed bundle,
-   ad-hoc included (`requiredTeamID == nil`), and the apps need "Open Anyway". The App Group container is no longer part of this: deferred
-   until a Mac App Store release is wanted (ADR 0001, amendment of 2026-12-13).
-2. **Format stability of the model store** (in progress). As read: one unknown variant key or enum value in the
-   catalogue refuses the whole catalogue; an older app shows an empty store when a newer one has written a value it does
-   not know, and erases unknown fields when it rewrites `installs.json`. A build that ships with this decoder breaks at the
-   first format addition.
-3. **The corrections of the 2026-12-13 review** (table below), then rc.3.
-4. **Reproducible builds**: addressed for published builds by `make release` and `QUANTUMKIT_VERSION`; QuantumKit is
-   still taken by relative path, to revisit at the stable release.
-5. **A real run of the released apps on a clean account**: first launch with no models, a download interrupted and resumed,
-   two apps open during a download, an app update through Portal. None of this has been witnessed.
+- **A real run of the released apps on a clean account**: first launch with no models, a download interrupted and resumed,
+  two apps open during a download, an app update through Portal.
+- **Reproducible builds**: `make release` pins QuantumKit to the tag in `QUANTUMKIT_VERSION`, but QuantumKit is still taken
+  by relative path.
+- The new sentences, alerts and banners of the 2026-12-13 corrections are unit-tested; only QIS and QU were used on screen.
 
-## Work in progress — rc.3 corrections
+## Open after 1.0 / 1.1
 
-| Item | Repository | Content | State |
-|---|---|---|---|
-| K | QuantumKit, store spec | tolerant decoding per entry, update-required outcome, store client gate, rewrite that preserves unknown content, free space on the blob volume, plain error messages, non-finite filter score, "test versions" off by default | done (`3a9fdb4`); proven by 291 tests and three mutations; no real full disk, second volume or two app versions side by side |
-| U | QU | rotated video applied, unreadable saved jobs and tabs kept and reported, MIT texts, README | done (`f85044a`); reader proven on generated fixtures against AVFoundation, no real phone clip rendered. **Not done:** the space check before a render (the app has no size estimate for video or for scratch files) |
-| I | QIS | LICENSE and notices in the app, quit confirmation for hidden results, per-row library decoding, newer-schema refusal, filter pre-flight, README | done (`51d8856`). **Open:** 9 upstream licence texts still marked `licence text to add` in `THIRD-PARTY-NOTICES.md` (ideogram4.6, lightx2v, three credit-only LTX ports, Skywork, Krea 2 Community, EVA-02) |
-| M | QMC, QME | QMC: MiniMax peak 15.82 GB and pre-flight, licence text, audio assertions, tolerant settings. QME: alpha warning, tolerant queue and presets, HDR wording | done (`76591bf`, `fc141bf`). The real MiniMax serve test was compiled, not run. **Open:** a QMC library of a newer version stops the app at launch without a dialog; `presets.json` has no version field |
-| P | Portal | use and lock from the store records and each installed app's own requirements file, models outside the catalogue listed, plain errors, Move Store wording, Portal update notice | done (`490398e`). Nothing seen in a running app |
-| R | all | `make release` in every app (`scripts/release-guard.sh`: explicit `PRERELEASE`, committed tree, QuantumKit on the tag of `QUANTUMKIT_VERSION`); QuantumKit tagged `v1.0.0-rc.1` (local) | guard and tag done, refusals checked by hand. **Waiting for the owner:** push, rc.3 builds and publication |
+| Repository | Item |
+|---|---|
+| QU | No space check before a render (no size estimate for video or scratch files). |
+| QIS | 9 upstream licence texts still marked `licence text to add` in `THIRD-PARTY-NOTICES.md` (ideogram4.6, lightx2v, three credit-only LTX ports, Skywork, Krea 2 Community, EVA-02). |
+| QMC | A library written by a newer version stops the app at launch without a dialog. The real MiniMax serve test was compiled, not run. |
+| QME | `presets.json` has no version field. |
+| QuantumKit | An invalid or duplicate model id still refuses the whole catalogue; the sweep does not cover `.atomic` temporaries. |
 
-None of these items was looked at in a running app: every new sentence, alert and banner is unit-tested only.
 Known flaky test: QMC `StoreUITests.testTheWarmEngineHoldsTheLeaseUntilItUnloadsOrQuits` (timing; failed once in three runs on 2026-12-13).
 
 ## Decisions
@@ -64,12 +58,12 @@ Taken on 2026-12-13:
 
 | Subject | Decision |
 |---|---|
-| Channel | Release candidates until Developer ID. |
+| Channel | Release candidates until Developer ID (done: finals since 2026-12-14). |
 | Import of pre-store data (QU 1.0.0 under `com.exalandru.qvu`, old `models/` folders of QIS and QMC) | Not done: the apps have no users. |
 | Rotated video in QU | The rotation is applied. |
 | ProRes 4444 alpha in QME | For now a warning on the job card and a corrected mockup. Carrying alpha comes later. |
 | "Test versions" | Follows the kind of build until the user chooses: on in a release candidate, off in a final. |
-| Space check before a render in QU | After rc.3 (needs a size model per stage). |
+| Space check before a render in QU | After 1.1 (needs a size model per stage). |
 | "Skywork Inside" mention for SkyReels | Not now. |
 
 Waiting for the owner:
@@ -91,7 +85,6 @@ Findings covered by the table above are not repeated here. Open and not covered:
 
 | # | Where | Severity | Finding | Direction |
 |---|---|---|---|---|
-| S1 | Portal | High (interim, known) | Any validly signed bundle installs; trust is the GitHub account plus SHA-256 | set the team constant with Developer ID (ADR 0005) |
 | S2 | Kit | High | Blob relocation holds the store lock and the store actor for the whole copy: every other app waits with no message, no progress, no cancel. Unfinished downloads are discarded by a move | copy outside the lock, lock only for the commit; spec amendment. The Move Store confirmation says so |
 | S3 | Kit | Medium | "Downloading in <App>" can stay in the other apps after the downloading app crashed or quit: nothing re-checks it without a store event | re-check on a timer while a foreign download is shown |
 | S4 | Kit | Medium | Waiting for another app's blob part lock cannot be cancelled | non-blocking lock in a cancellable loop |
@@ -100,7 +93,7 @@ Findings covered by the table above are not repeated here. Open and not covered:
 | S7 | QU | Medium | Cmd-Q during a render gives no warning; two warm preview engines (video and image) can be resident together; an image stage holds all its networks (ADR 0010) | confirm at quit; ADR 0010 review of QU |
 | S8 | QU | Medium | Still images: transparency flattened, metadata dropped, 8-bit PNG; the README does not say so | README now, carrying later |
 | S9 | QMC | Medium | No test that runs without weights checks that MiniMax output is audio; window carry beyond the second window is arithmetic-only; a 360 s song was never measured for memory | the QMC/QME item adds content assertions; one measured 360 s run needs the GPU |
-| S10 | QIS | Low | Live previews are not content-filtered; the engine has no upper bound on Wan size or frame count; `engine.log` is unbounded | after rc.3 |
+| S10 | QIS | Low | Live previews are not content-filtered; the engine has no upper bound on Wan size or frame count; `engine.log` is unbounded | after 1.1 |
 | S11 | QIS, QU, QMC | Low | ADR 0010 (release under memory pressure) is implemented by no app; Wan and MiniMax reload every stage per clip or take | measure, then decide per family |
 | S12 | Portal, Kit | Low | Two release parsers that can disagree; `ModelStore.verify()` has no UI caller; test hooks reachable by environment variable in shipped code | one parser; `#if DEBUG` |
 | S13 | suite | Medium | No continuous integration in any repository: validation is the local `make test` | decide with the public release |
